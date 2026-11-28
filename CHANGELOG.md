@@ -2,6 +2,10 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.29
+- Windows 자동 업데이트를 `robocopy /MIR` 기반 증분 미러링으로 개선(구버전 잔여 파일 정리, 롤백 시에만 `/IS /IT` 강제 덮어쓰기)
+- 업데이트 성공 후 압축 해제 폴더 즉시 정리 및 앱 시작 시 임시 업데이트 폴더(`snap_craft_update/install_*`) 자동 정리 추가
+
 ## v1.0.28
 - `lib/main.dart`의 워크스페이스 상태·비즈니스 로직을 `WorkspaceController` (`lib/controllers/workspace_controller.dart`)로 분리하여 유지보수성 및 단위 테스트 가능성 개선
 - `pubspec.yaml` 패키지 설명 및 `README.md` 기능·구조 문서 최신화

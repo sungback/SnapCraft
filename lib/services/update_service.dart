@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'update_installer_macos.dart';
@@ -235,6 +236,32 @@ class UpdateService {
       return null;
     } finally {
       client.close();
+    }
+  }
+
+  Future<void> cleanStaleUpdateFiles({
+    @visibleForTesting Directory? tempDirOverride,
+  }) async {
+    if (_isInstalling) return;
+    try {
+      final tempDir = tempDirOverride ?? await getTemporaryDirectory();
+      final updateRoot = Directory('${tempDir.path}/snap_craft_update');
+      if (!await updateRoot.exists()) return;
+
+      await for (final entity in updateRoot.list(followLinks: false)) {
+        if (entity is! Directory) continue;
+        final name = entity.uri.pathSegments
+            .where((part) => part.isNotEmpty)
+            .last;
+        if (!name.startsWith('install_')) continue;
+        try {
+          await entity.delete(recursive: true);
+        } catch (_) {
+          // Ignore locked files from an installer still exiting.
+        }
+      }
+    } catch (_) {
+      // Never let update temp cleanup affect startup.
     }
   }
 

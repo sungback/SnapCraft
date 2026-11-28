@@ -132,6 +132,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
 
   Future<void> _initServices() async {
     unawaited(ExportService.instance.cleanStaleFiles());
+    unawaited(UpdateService.instance.cleanStaleUpdateFiles());
     await StartupService.instance.init();
     await HotkeyService.instance.initialize((mode) {
       _controller.triggerCapture(mode);

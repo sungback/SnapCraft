@@ -43,9 +43,11 @@ $ErrorActionPreference = 'Stop'
 $backup = "$Target.snapcraft-previous"
 $backedUp = $false
 $canRestart = $false
-function Copy-Bundle([string]$From, [string]$To) {
-  # Robocopy retries files temporarily held by Windows or antivirus software.
-  & robocopy $From $To /E /COPY:DAT /IS /IT /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+function Copy-Bundle([string]$From, [string]$To, [switch]$ForceOverwrite) {
+  # Robocopy mirrors files incrementally and retries locks held by Windows or antivirus.
+  $robocopyArgs = @($From, $To, '/MIR', '/COPY:DAT', '/R:10', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
+  if ($ForceOverwrite) { $robocopyArgs += @('/IS', '/IT') }
+  & robocopy @robocopyArgs | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Bundle copy failed: $LASTEXITCODE" }
 }
 try {
@@ -64,16 +66,17 @@ try {
       throw "Incomplete update package: $entry"
     }
   }
-  if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
   Copy-Bundle $Target $backup
   $backedUp = $true
   Copy-Bundle $Source $Target
   Start-Process -FilePath (Join-Path $Target $Executable) -WorkingDirectory $Target
   Add-Content -LiteralPath $LogPath -Value "$(Get-Date -Format o) Update launched" -ErrorAction SilentlyContinue
+  Set-Location -LiteralPath $Target
+  Remove-Item -LiteralPath $Source -Recurse -Force -ErrorAction SilentlyContinue
 } catch {
   Add-Content -LiteralPath $LogPath -Value "$(Get-Date -Format o) Update failed: $_" -ErrorAction SilentlyContinue
   if ($backedUp) {
-    try { Copy-Bundle $backup $Target }
+    try { Copy-Bundle $backup $Target -ForceOverwrite }
     catch { Add-Content -LiteralPath $LogPath -Value "Restore failed; backup retained at $backup : $_" -ErrorAction SilentlyContinue; exit 1 }
   }
   if ($canRestart -and (Test-Path -LiteralPath (Join-Path $Target $Executable))) {
