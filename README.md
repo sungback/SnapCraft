@@ -76,6 +76,7 @@ lib/
 │   ├── export_settings_service.dart   # PNG 저장 폴더 및 자동 저장 설정 영구 저장
 │   ├── hotkey_service.dart            # 글로벌 단축키 등록 및 설정 저장
 │   ├── ocr_service.dart               # macOS Vision / Windows WinRT 로컬 텍스트 추출(OCR)
+│   ├── scene_renderer.dart            # 캔버스·PNG 내보내기 공용 마크업/보안 가림 렌더러
 │   ├── startup_service.dart           # OS 로그인 시 자동 실행(LaunchAgent / Run 레지스트리)
 │   ├── tray_service.dart              # 시스템 트레이(메뉴바) 상주 및 동적 단축키 메뉴
 │   ├── update_installer_macos.dart    # macOS 인앱 업데이트 설치기
@@ -86,11 +87,15 @@ lib/
 │   └── windows_update_process.dart    # Windows 업데이트 프로세스 실행기
 └── widgets/
     ├── annotation_canvas.dart         # 원본 해상도 좌표계 기반 줌/팬·선택·드로잉 캔버스
+    ├── canvas_overlays.dart           # 캔버스 줌 컨트롤 및 자르기 하단 오버레이 바
+    ├── canvas_painter.dart            # 캡쳐 장면·선택 박스·자르기 영역 CustomPainter
     ├── empty_workspace.dart           # 초기 안내 및 빠른 캡쳐 시작 화면
     ├── history_sidebar.dart           # 최근 캡쳐 썸네일 히스토리 사이드바
     ├── ocr_result_dialog.dart         # OCR 추출 결과 확인/편집/복사 다이얼로그
     ├── shortcut_settings_dialog.dart  # 글로벌 단축키·트레이·자동 실행 설정 모달
-    ├── top_toolbar.dart               # 캡쳐 모드 및 마크업 도구 상단 툴바
+    ├── toolbar_action_row.dart        # 상단 툴바 1단(캡쳐·OCR·에이전트·복사·저장)
+    ├── toolbar_markup_row.dart        # 상단 툴바 2단(마크업 도구·팔레트·굵기·Undo/Redo)
+    ├── top_toolbar.dart               # 상단 툴바 컨테이너 위젯
     └── update_dialog.dart             # 업데이트 확인/진행 다이얼로그
 ```
 

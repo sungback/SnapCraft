@@ -2,6 +2,12 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.30
+- `AnnotationCanvas`에서 `CaptureCanvasPainter`(`canvas_painter.dart`) 및 줌/크롭 오버레이(`canvas_overlays.dart`) 분리
+- `ExportService`에서 순수 렌더링 로직을 `SceneRenderer` (`scene_renderer.dart`)로 분리
+- `TopToolbar`를 `ToolbarActionRow` (`toolbar_action_row.dart`)와 `ToolbarMarkupRow` (`toolbar_markup_row.dart`)로 분리
+- Windows 네이티브 `flutter_window.cpp`에서 창 캡쳐(`window_capture.{h,cpp}`) 및 멀티 포맷 클립보드(`clipboard_helper.{h,cpp}`) 모듈 분리
+
 ## v1.0.29
 - Windows 자동 업데이트를 `robocopy /MIR` 기반 증분 미러링으로 개선(구버전 잔여 파일 정리, 롤백 시에만 `/IS /IT` 강제 덮어쓰기)
 - 업데이트 성공 후 압축 해제 폴더 즉시 정리 및 앱 시작 시 임시 업데이트 폴더(`snap_craft_update/install_*`) 자동 정리 추가

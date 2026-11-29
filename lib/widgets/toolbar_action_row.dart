@@ -1,0 +1,396 @@
+import 'package:flutter/material.dart';
+import 'package:screen_capturer/screen_capturer.dart';
+
+import '../services/hotkey_service.dart';
+
+enum _SaveAction { chooseDirectory, clearDirectory, toggleAutoSave, saveAs }
+
+class ToolbarActionRow extends StatelessWidget {
+  final bool hasActiveCapture;
+  final bool isCapturing;
+  final ValueChanged<CaptureMode> onTriggerCapture;
+  final VoidCallback? onOpenImageFile;
+  final VoidCallback onOpenShortcutSettings;
+  final VoidCallback onOpenUpdateDialog;
+  final String? availableUpdateVersion;
+  final VoidCallback? onExtractText;
+  final ValueChanged<String>? onCopyForAgent;
+  final bool isPinned;
+  final VoidCallback? onTogglePin;
+  final VoidCallback onCopyClipboard;
+  final VoidCallback onSaveFile;
+  final String? saveDirectory;
+  final bool autoSaveEnabled;
+  final bool isExportBusy;
+  final VoidCallback onChooseSaveDirectory;
+  final VoidCallback onClearSaveDirectory;
+  final VoidCallback? onToggleAutoSave;
+  final VoidCallback onSaveFileAs;
+
+  const ToolbarActionRow({
+    super.key,
+    required this.hasActiveCapture,
+    required this.isCapturing,
+    required this.onTriggerCapture,
+    this.onOpenImageFile,
+    required this.onOpenShortcutSettings,
+    required this.onOpenUpdateDialog,
+    this.availableUpdateVersion,
+    this.onExtractText,
+    this.onCopyForAgent,
+    this.isPinned = false,
+    this.onTogglePin,
+    required this.onCopyClipboard,
+    required this.onSaveFile,
+    required this.saveDirectory,
+    required this.autoSaveEnabled,
+    required this.isExportBusy,
+    required this.onChooseSaveDirectory,
+    required this.onClearSaveDirectory,
+    this.onToggleAutoSave,
+    required this.onSaveFileAs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hotkeyService = HotkeyService.instance;
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 8,
+      children: [
+        _buildCaptureButton(
+          icon: Icons.crop_free_rounded,
+          label: '영역 캡쳐',
+          shortcut: hotkeyService.formatHotKey(CaptureMode.region),
+          primary: true,
+          onPressed: isCapturing
+              ? null
+              : () => onTriggerCapture(CaptureMode.region),
+        ),
+        const SizedBox(width: 8),
+        _buildCaptureButton(
+          icon: Icons.fullscreen_rounded,
+          label: '전체 화면',
+          shortcut: hotkeyService.formatHotKey(CaptureMode.screen),
+          onPressed: isCapturing
+              ? null
+              : () => onTriggerCapture(CaptureMode.screen),
+        ),
+        const SizedBox(width: 8),
+        _buildCaptureButton(
+          icon: Icons.web_asset_rounded,
+          label: '창 캡쳐',
+          shortcut: hotkeyService.formatHotKey(CaptureMode.window),
+          onPressed: isCapturing
+              ? null
+              : () => onTriggerCapture(CaptureMode.window),
+        ),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: '이미지 파일 열기 (Cmd/Ctrl + O)',
+          child: IconButton(
+            onPressed: isCapturing ? null : onOpenImageFile,
+            icon: const Icon(Icons.folder_open_rounded, size: 20),
+            color: Colors.white70,
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFF282B36),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: '글로벌 단축키 설정',
+          child: IconButton(
+            onPressed: onOpenShortcutSettings,
+            icon: const Icon(Icons.keyboard_alt_outlined, size: 20),
+            color: Colors.white70,
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFF282B36),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        _buildUpdateButton(),
+        const SizedBox(width: 12),
+        Tooltip(
+          message: '화면 텍스트 추출 (로컬 OCR)',
+          child: FilledButton.tonalIcon(
+            onPressed: hasActiveCapture ? onExtractText : null,
+            icon: const Icon(Icons.document_scanner_rounded, size: 17),
+            label: const Text('텍스트 추출'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF282B36),
+              foregroundColor: const Color(0xFF60A5FA),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _buildAgentCopyMenu(),
+        const SizedBox(width: 8),
+        _buildPinButton(),
+        const SizedBox(width: 8),
+        FilledButton.tonalIcon(
+          onPressed: hasActiveCapture ? onCopyClipboard : null,
+          icon: const Icon(Icons.copy_rounded, size: 17),
+          label: const Text('클립보드 복사'),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF2B3040),
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton.icon(
+          onPressed: hasActiveCapture && !isExportBusy ? onSaveFile : null,
+          icon: const Icon(Icons.download_rounded, size: 18),
+          label: const Text('PNG 저장'),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF3B82F6),
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+        ),
+        _buildSaveOptionsMenu(),
+      ],
+    );
+  }
+
+  Widget _buildUpdateButton() {
+    if (availableUpdateVersion != null) {
+      return FilledButton.tonalIcon(
+        onPressed: onOpenUpdateDialog,
+        icon: const Icon(
+          Icons.system_update_alt_rounded,
+          size: 16,
+          color: Color(0xFF34D399),
+        ),
+        label: Text(
+          'v$availableUpdateVersion 업데이트',
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF6EE7B7),
+          ),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(
+              color: const Color(0xFF10B981).withValues(alpha: 0.45),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Tooltip(
+      message: '버전 및 업데이트 확인',
+      child: IconButton(
+        onPressed: onOpenUpdateDialog,
+        icon: const Icon(Icons.system_update_alt_rounded, size: 20),
+        color: Colors.white70,
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xFF282B36),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAgentCopyMenu() {
+    return PopupMenuButton<String>(
+      tooltip: '에이전트용 템플릿 복사 (AI 프롬프트)',
+      enabled: hasActiveCapture,
+      onSelected: (template) => onCopyForAgent?.call(template),
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: '[image: {path}] 이 스크린샷을 분석해서 문제를 설명해줘.',
+          child: Text('기본: 분석 및 문제 설명'),
+        ),
+        PopupMenuItem(
+          value: '[image: {path}] 이 화면에 보이는 내용을 상세히 설명해줘.',
+          child: Text('상세: 화면 내용 설명'),
+        ),
+        PopupMenuItem(
+          value: '![스크린샷]({path})',
+          child: Text('마크다운: ![스크린샷](경로)'),
+        ),
+        PopupMenuItem(
+          value: '{path}',
+          child: Text('경로만: 이미지 파일 절대경로'),
+        ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF282B36),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF383C4A)),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.smart_toy_outlined, size: 17, color: Color(0xFF34D399)),
+            SizedBox(width: 6),
+            Text(
+              '에이전트 복사',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Icon(Icons.arrow_drop_down_rounded, size: 18, color: Colors.white70),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPinButton() {
+    return Tooltip(
+      message: isPinned ? '화면 핀 고정 해제' : '화면 최상단 핀 고정 (Always-on-Top)',
+      child: IconButton(
+        onPressed: hasActiveCapture ? onTogglePin : null,
+        icon: Icon(
+          isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+          size: 19,
+        ),
+        color: isPinned ? const Color(0xFF60A5FA) : Colors.white70,
+        style: IconButton.styleFrom(
+          backgroundColor: isPinned
+              ? const Color(0xFF3B82F6).withValues(alpha: 0.25)
+              : const Color(0xFF282B36),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: isPinned
+                ? const BorderSide(color: Color(0xFF60A5FA), width: 1.2)
+                : BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSaveOptionsMenu() {
+    return PopupMenuButton<_SaveAction>(
+      tooltip: autoSaveEnabled ? 'PNG 저장 옵션 (자동 저장 켜짐)' : 'PNG 저장 옵션',
+      enabled: !isExportBusy,
+      icon: Icon(
+        Icons.arrow_drop_down_rounded,
+        color: autoSaveEnabled ? const Color(0xFF34D399) : null,
+      ),
+      onSelected: (action) {
+        switch (action) {
+          case _SaveAction.chooseDirectory:
+            onChooseSaveDirectory();
+          case _SaveAction.clearDirectory:
+            onClearSaveDirectory();
+          case _SaveAction.toggleAutoSave:
+            onToggleAutoSave?.call();
+          case _SaveAction.saveAs:
+            onSaveFileAs();
+        }
+      },
+      itemBuilder: (_) => [
+        if (saveDirectory != null)
+          PopupMenuItem<_SaveAction>(
+            enabled: false,
+            child: Tooltip(
+              message: saveDirectory!,
+              child: Text(
+                saveDirectory!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        PopupMenuItem(
+          value: _SaveAction.chooseDirectory,
+          child: Text(saveDirectory == null ? '저장 폴더 지정…' : '저장 폴더 변경…'),
+        ),
+        PopupMenuItem(
+          value: _SaveAction.clearDirectory,
+          enabled: saveDirectory != null,
+          child: const Text('저장 폴더 지정 해제'),
+        ),
+        CheckedPopupMenuItem<_SaveAction>(
+          value: _SaveAction.toggleAutoSave,
+          checked: autoSaveEnabled,
+          child: const Text('캡쳐 시 자동 저장'),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: _SaveAction.saveAs,
+          enabled: hasActiveCapture,
+          child: const Text('다른 위치에 저장…'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCaptureButton({
+    required IconData icon,
+    required String label,
+    required String shortcut,
+    required VoidCallback? onPressed,
+    bool primary = false,
+  }) {
+    return ElevatedButton(
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: primary
+            ? const Color(0xFF4F46E5)
+            : const Color(0xFF282C37),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: primary ? const Color(0xFF6366F1) : const Color(0xFF363B49),
+          ),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 17),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          ),
+          if (shortcut.isNotEmpty) ...[
+            const SizedBox(width: 7),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.black26,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                shortcut,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: Colors.white70,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
