@@ -43,7 +43,7 @@ class WorkspaceController extends ChangeNotifier {
   bool _exportBusy = false;
   bool _hideWindowDuringCapture = true;
   bool _disposed = false;
-  String _statusMessage = '준비됨 · 상단 버튼 또는 글로벌 단축키로 화면을 캡쳐하세요.';
+  String _statusMessage = '준비됨 · 상단 버튼 또는 글로벌 단축키로 화면을 캡처하세요.';
 
   List<CaptureItem> get history => List.unmodifiable(_history);
   CaptureItem? get selectedItem => _selectedItem;
