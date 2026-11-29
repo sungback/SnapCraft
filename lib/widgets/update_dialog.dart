@@ -4,8 +4,13 @@ import '../services/update_service.dart';
 
 class UpdateDialog extends StatefulWidget {
   final ReleaseInfo? initialReleaseInfo;
+  final Future<ReleaseInfo?> Function()? checkForUpdateOverride;
 
-  const UpdateDialog({super.key, this.initialReleaseInfo});
+  const UpdateDialog({
+    super.key,
+    this.initialReleaseInfo,
+    this.checkForUpdateOverride,
+  });
 
   @override
   State<UpdateDialog> createState() => _UpdateDialogState();
@@ -22,9 +27,9 @@ class _UpdateDialogState extends State<UpdateDialog> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialReleaseInfo != null) {
-      _releaseInfo = widget.initialReleaseInfo;
-    } else {
+    _releaseInfo = widget.initialReleaseInfo;
+    if (widget.initialReleaseInfo == null ||
+        !widget.initialReleaseInfo!.hasUpdate) {
       _checkUpdate();
     }
   }
@@ -35,12 +40,14 @@ class _UpdateDialogState extends State<UpdateDialog> {
       _errorMessage = null;
     });
 
-    final info = await UpdateService.instance.checkForUpdate();
+    final checkFn =
+        widget.checkForUpdateOverride ?? UpdateService.instance.checkForUpdate;
+    final info = await checkFn();
     if (!mounted) return;
 
     setState(() {
       _isChecking = false;
-      _releaseInfo = info;
+      _releaseInfo = info ?? _releaseInfo;
       if (info == null) {
         _errorMessage = 'GitHub 서버에서 버전 정보를 가져오지 못했습니다. 네트워크 연결을 확인해 주세요.';
       }

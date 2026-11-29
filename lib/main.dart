@@ -86,6 +86,9 @@ class SnapCraftHomeScreen extends StatefulWidget {
 
 class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     with WindowListener {
+  static const _updateCheckInterval = Duration(hours: 1);
+  static const _resumeRecheckCooldown = Duration(minutes: 15);
+
   final WorkspaceController _controller = WorkspaceController();
 
   bool _isPinned = false;
@@ -93,6 +96,10 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
   Offset? _savedWindowPosition;
   String _appVersion = UpdateService.defaultVersion;
   ReleaseInfo? _latestReleaseInfo;
+  Timer? _updateCheckTimer;
+  DateTime? _lastUpdateCheckAt;
+  String? _notifiedUpdateVersion;
+  bool _isCheckingUpdateSilently = false;
 
   @override
   void initState() {
@@ -104,6 +111,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
 
   @override
   void dispose() {
+    _updateCheckTimer?.cancel();
     windowManager.removeListener(this);
     _controller.dispose();
     TrayService.instance.dispose();
@@ -128,6 +136,14 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     }
     await windowManager.show();
     await windowManager.focus();
+
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      final lastChecked = _lastUpdateCheckAt;
+      if (lastChecked == null ||
+          DateTime.now().difference(lastChecked) >= _resumeRecheckCooldown) {
+        unawaited(_checkUpdateSilently());
+      }
+    }
   }
 
   Future<void> _initServices() async {
@@ -149,34 +165,46 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       });
     }
 
-    // 앱 시작 후 백그라운드에서 최신 릴리즈 자동 확인 (단위 테스트 환경 제외)
+    // 앱 시작 후 및 주기적(1시간마다) 백그라운드에서 최신 릴리즈 자동 확인 (단위 테스트 환경 제외)
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkUpdateSilently();
+      });
+      _updateCheckTimer?.cancel();
+      _updateCheckTimer = Timer.periodic(_updateCheckInterval, (_) {
         _checkUpdateSilently();
       });
     }
   }
 
   Future<void> _checkUpdateSilently() async {
-    final info = await UpdateService.instance.checkForUpdate();
-    if (!mounted || info == null) return;
+    if (_isCheckingUpdateSilently) return;
+    _isCheckingUpdateSilently = true;
+    try {
+      _lastUpdateCheckAt = DateTime.now();
+      final info = await UpdateService.instance.checkForUpdate();
+      if (!mounted || info == null) return;
 
-    setState(() {
-      _latestReleaseInfo = info;
-    });
+      setState(() {
+        _latestReleaseInfo = info;
+      });
 
-    if (info.hasUpdate) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '새 버전(v${info.latestVersion})이 출시되었습니다! 현재 버전: v${info.currentVersion}',
+      if (info.hasUpdate && _notifiedUpdateVersion != info.latestVersion) {
+        _notifiedUpdateVersion = info.latestVersion;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '새 버전(v${info.latestVersion})이 출시되었습니다! 현재 버전: v${info.currentVersion}',
+            ),
+            duration: const Duration(seconds: 6),
+            behavior: SnackBarBehavior.floating,
+            width: 460,
+            action: SnackBarAction(label: '업데이트', onPressed: _openUpdateDialog),
           ),
-          duration: const Duration(seconds: 6),
-          behavior: SnackBarBehavior.floating,
-          width: 460,
-          action: SnackBarAction(label: '업데이트', onPressed: _openUpdateDialog),
-        ),
-      );
+        );
+      }
+    } finally {
+      _isCheckingUpdateSilently = false;
     }
   }
 

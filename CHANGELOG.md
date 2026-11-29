@@ -2,6 +2,10 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.31
+- 백그라운드 주기적 업데이트 확인(1시간 간격) 및 트레이 복원 시 쿨다운(15분) 기반 자동 재확인 추가
+- 업데이트 다이얼로그를 열 때 미감지 상태인 경우 자동으로 최신 버전을 재조회하도록 개선 (동일 버전 중복 스낵바 알림 방지)
+
 ## v1.0.30
 - `AnnotationCanvas`에서 `CaptureCanvasPainter`(`canvas_painter.dart`) 및 줌/크롭 오버레이(`canvas_overlays.dart`) 분리
 - `ExportService`에서 순수 렌더링 로직을 `SceneRenderer` (`scene_renderer.dart`)로 분리
