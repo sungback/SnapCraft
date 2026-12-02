@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/annotation.dart';
+import '../theme/app_colors.dart';
 
 class ToolbarMarkupRow extends StatelessWidget {
   final bool hasActiveCapture;
@@ -159,13 +160,13 @@ class ToolbarMarkupRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
               color: isSelected
-                  ? const Color(0xFF3B82F6).withValues(alpha: 0.22)
-                  : const Color(0xFF262934),
+                  ? AppColors.primary.withValues(alpha: 0.22)
+                  : AppColors.chip,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: isSelected
-                    ? const Color(0xFF60A5FA)
-                    : const Color(0xFF323644),
+                    ? AppColors.accent
+                    : AppColors.borderSubtle,
               ),
             ),
             child: Row(
@@ -280,7 +281,7 @@ class ToolbarMarkupRow extends StatelessWidget {
       height: 22,
       width: 1,
       margin: const EdgeInsets.symmetric(horizontal: 10),
-      color: const Color(0xFF323644),
+      color: AppColors.borderSubtle,
     );
   }
 }

@@ -5,7 +5,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'capture_files.dart';
 import 'scene_renderer.dart';
@@ -112,11 +111,7 @@ class ExportService {
       }
       final croppedBytes = byteData.buffer.asUint8List();
 
-      final tempDir = await getTemporaryDirectory();
-      final capturesDir = Directory('${tempDir.path}/snap_craft_captures');
-      if (!await capturesDir.exists()) {
-        await capturesDir.create(recursive: true);
-      }
+      final capturesDir = await CaptureFiles.ensureCapturesDir();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final filePath = '${capturesDir.path}/snap_crop_$timestamp.png';
       await File(filePath).writeAsBytes(croppedBytes, flush: true);
@@ -160,9 +155,7 @@ class ExportService {
     String template = '[image: {path}] 이 스크린샷을 분석해서 설명해줘.',
   }) async {
     final pngBytes = await renderAnnotatedPng(item);
-    final temp = await getTemporaryDirectory();
-    final folder = Directory('${temp.path}/snap_craft_clipboard');
-    await folder.create(recursive: true);
+    final folder = await CaptureFiles.ensureClipboardDir();
     final clipboardFile = File(
       '${folder.path}/agent_${DateTime.now().microsecondsSinceEpoch}.png',
     );
@@ -197,9 +190,7 @@ class ExportService {
         if (previousWrite != null) await previousWrite;
         if (!isCurrent()) return false;
         if (Platform.isMacOS || Platform.isWindows) {
-          final temp = await getTemporaryDirectory();
-          final folder = Directory('${temp.path}/snap_craft_clipboard');
-          await folder.create(recursive: true);
+          final folder = await CaptureFiles.ensureClipboardDir();
           if (!isCurrent()) return false;
           final clipboardFile = File(
             '${folder.path}/clipboard_${DateTime.now().microsecondsSinceEpoch}.png',

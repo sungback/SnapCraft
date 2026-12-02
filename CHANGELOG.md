@@ -2,6 +2,12 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.34
+- 마크업 스텝 카운터·텍스트 치수 계산을 `AnnotationItem` 단일 소스로 통합하고, `CaptureFiles.cleanStale`의 임시 파일 정리 패턴 보강 및 중복 정리 로직 제거
+- `main.dart`에서 업데이트 스케줄러(`UpdateCoordinator`), 핀 고정 뷰(`PinnedCaptureView`), 하단 상태바(`BottomStatusBar`)를 분리하고 `CaptureItem`에 히스토리 스냅샷 메서드를 캡슐화
+- `AnnotationCanvas`의 줌/팬 좌표 변환(`CanvasViewportTransform`)과 텍스트 입력 다이얼로그를 분리하고 공용 다크 테마 색상(`AppColors`) 적용
+- `UpdateReleaseParser`로 릴리즈 JSON/버전/체크섬 파싱을 분리하고 캡처 디렉터리·이미지 디코딩 헬퍼 공용화
+
 ## v1.0.33
 - 마크업 편집 이력(Undo/Redo)을 스냅샷 스택 구조(`AnnotationHistoryEntry`)로 전환하여 주석 추가뿐 아니라 이동·삭제·전체 초기화까지 일관되게 실행 취소/다시 실행 지원
 - 툴바의 전체 지우기 버튼 활성화 상태(`canClear`)를 실행 취소(`canUndo`)와 분리하고 단위/위젯 테스트 보강

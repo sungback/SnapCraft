@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:screen_capturer/screen_capturer.dart';
 
 import '../models/annotation.dart';
+import '../theme/app_colors.dart';
 import 'toolbar_action_row.dart';
 import 'toolbar_markup_row.dart';
 
@@ -83,23 +84,14 @@ class TopToolbar extends StatelessWidget {
     this.onDeleteSelectedAnnotation,
   });
 
-  static const List<Color> paletteColors = [
-    Color(0xFFFF3B30), // Red
-    Color(0xFFFF9500), // Orange
-    Color(0xFFFFCC00), // Yellow
-    Color(0xFF34C759), // Green
-    Color(0xFF00C7BE), // Teal
-    Color(0xFF007AFF), // Blue
-    Color(0xFFAF52DE), // Purple
-    Color(0xFFFFFFFF), // White
-  ];
+  static const List<Color> paletteColors = annotationPaletteColors;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF1E2028),
-        border: Border(bottom: BorderSide(color: Color(0xFF2E323E), width: 1)),
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Column(

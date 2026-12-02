@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:screen_capturer/screen_capturer.dart';
 
 import '../services/hotkey_service.dart';
+import '../theme/app_colors.dart';
 
 enum _SaveAction { chooseDirectory, clearDirectory, toggleAutoSave, saveAs }
 
@@ -94,7 +95,7 @@ class ToolbarActionRow extends StatelessWidget {
             icon: const Icon(Icons.folder_open_rounded, size: 20),
             color: Colors.white70,
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFF282B36),
+              backgroundColor: AppColors.control,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -109,7 +110,7 @@ class ToolbarActionRow extends StatelessWidget {
             icon: const Icon(Icons.keyboard_alt_outlined, size: 20),
             color: Colors.white70,
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFF282B36),
+              backgroundColor: AppColors.control,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -126,8 +127,8 @@ class ToolbarActionRow extends StatelessWidget {
             icon: const Icon(Icons.document_scanner_rounded, size: 17),
             label: const Text('텍스트 추출'),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF282B36),
-              foregroundColor: const Color(0xFF60A5FA),
+              backgroundColor: AppColors.control,
+              foregroundColor: AppColors.accent,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             ),
           ),
@@ -153,7 +154,7 @@ class ToolbarActionRow extends StatelessWidget {
           icon: const Icon(Icons.download_rounded, size: 18),
           label: const Text('PNG 저장'),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF3B82F6),
+            backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),

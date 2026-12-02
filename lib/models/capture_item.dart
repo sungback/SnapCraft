@@ -56,6 +56,52 @@ class CaptureItem {
   bool get canUndo => undoStack.isNotEmpty;
   bool get canRedo => redoStack.isNotEmpty;
 
+  /// 현재 주석 목록을 실행 취소 스냅샷으로 저장하고 redo 스택을 비웁니다.
+  void pushUndoSnapshot(String actionLabel) {
+    undoStack.add(
+      AnnotationHistoryEntry(
+        annotations: annotations,
+        actionLabel: actionLabel,
+      ),
+    );
+    if (undoStack.length > maxUndoSteps) {
+      undoStack.removeAt(0);
+    }
+    redoStack.clear();
+  }
+
+  /// 직전 스냅샷으로 되돌리고 복원된 스냅샷을 반환합니다.
+  AnnotationHistoryEntry? undo() {
+    if (!canUndo) return null;
+    final previous = undoStack.removeLast();
+    redoStack.add(
+      AnnotationHistoryEntry(
+        annotations: annotations,
+        actionLabel: previous.actionLabel,
+      ),
+    );
+    annotations
+      ..clear()
+      ..addAll(previous.annotations);
+    return previous;
+  }
+
+  /// 취소했던 작업을 다시 적용하고 적용된 스냅샷을 반환합니다.
+  AnnotationHistoryEntry? redo() {
+    if (!canRedo) return null;
+    final next = redoStack.removeLast();
+    undoStack.add(
+      AnnotationHistoryEntry(
+        annotations: annotations,
+        actionLabel: next.actionLabel,
+      ),
+    );
+    annotations
+      ..clear()
+      ..addAll(next.annotations);
+    return next;
+  }
+
   int get width => decodedImage.width;
   int get height => decodedImage.height;
 

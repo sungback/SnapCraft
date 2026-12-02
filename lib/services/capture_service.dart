@@ -3,11 +3,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:screen_capturer/screen_capturer.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../models/capture_item.dart';
+import 'capture_files.dart';
 import 'export_service.dart';
 import 'windows_region_capture.dart';
 
@@ -45,17 +45,11 @@ class CaptureService {
   }) async {
     if (bytes.isEmpty) return null;
 
-    final codec = await ui.instantiateImageCodec(bytes);
-    late ui.FrameInfo frame;
-    try {
-      frame = await codec.getNextFrame();
-    } finally {
-      codec.dispose();
-    }
+    final decodedImage = await CaptureFiles.decodeImage(bytes);
 
     var imageDisposed = false;
     try {
-      final pngData = await frame.image.toByteData(
+      final pngData = await decodedImage.toByteData(
         format: ui.ImageByteFormat.png,
       );
       if (pngData == null) {
@@ -63,11 +57,7 @@ class CaptureService {
       }
       final pngBytes = pngData.buffer.asUint8List();
 
-      final tempDir = await getTemporaryDirectory();
-      final capturesDir = Directory('${tempDir.path}/snap_craft_captures');
-      if (!await capturesDir.exists()) {
-        await capturesDir.create(recursive: true);
-      }
+      final capturesDir = await CaptureFiles.ensureCapturesDir();
 
       final timestamp = DateTime.now().microsecondsSinceEpoch;
       final filePath = '${capturesDir.path}/snap_${prefix}_$timestamp.png';
@@ -77,7 +67,7 @@ class CaptureService {
         id: '${prefix}_$timestamp',
         filePath: filePath,
         originalBytes: pngBytes,
-        decodedImage: frame.image,
+        decodedImage: decodedImage,
         capturedAt: DateTime.now(),
         mode: CaptureMode.region,
       );
@@ -85,7 +75,7 @@ class CaptureService {
       return item;
     } finally {
       if (!imageDisposed) {
-        frame.image.dispose();
+        decodedImage.dispose();
       }
     }
   }
@@ -112,11 +102,7 @@ class CaptureService {
         }
       }
 
-      final tempDir = await getTemporaryDirectory();
-      final capturesDir = Directory('${tempDir.path}/snap_craft_captures');
-      if (!await capturesDir.exists()) {
-        await capturesDir.create(recursive: true);
-      }
+      final capturesDir = await CaptureFiles.ensureCapturesDir();
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final filePath = '${capturesDir.path}/snap_$timestamp.png';
@@ -161,19 +147,13 @@ class CaptureService {
         return null;
       }
 
-      final codec = await ui.instantiateImageCodec(imageBytes);
-      late ui.FrameInfo frame;
-      try {
-        frame = await codec.getNextFrame();
-      } finally {
-        codec.dispose();
-      }
+      final decodedImage = await CaptureFiles.decodeImage(imageBytes);
 
       item = CaptureItem(
         id: 'snap_$timestamp',
         filePath: filePath,
         originalBytes: imageBytes,
-        decodedImage: frame.image,
+        decodedImage: decodedImage,
         capturedAt: DateTime.now(),
         mode: mode,
       );

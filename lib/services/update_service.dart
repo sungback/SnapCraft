@@ -6,36 +6,9 @@ import 'package:path_provider/path_provider.dart';
 
 import 'update_installer_macos.dart';
 import 'update_installer_windows.dart';
+import 'update_release_parser.dart';
 
-class ReleaseInfo {
-  final String currentVersion;
-  final String latestVersion;
-  final String tagName;
-  final String releaseTitle;
-  final String releaseNotes;
-  final String htmlUrl;
-  final String? downloadUrl;
-  final String? assetName;
-  final int assetSize;
-  final bool hasUpdate;
-
-  /// 릴리즈의 SHA256SUMS.txt 에셋 URL. 없으면 자동 설치를 거부한다.
-  final String? checksumUrl;
-
-  const ReleaseInfo({
-    required this.currentVersion,
-    required this.latestVersion,
-    required this.tagName,
-    required this.releaseTitle,
-    required this.releaseNotes,
-    required this.htmlUrl,
-    required this.downloadUrl,
-    required this.assetName,
-    required this.assetSize,
-    required this.hasUpdate,
-    this.checksumUrl,
-  });
-}
+export 'update_release_parser.dart' show ReleaseInfo;
 
 class UpdateService {
   UpdateService._();
@@ -44,7 +17,8 @@ class UpdateService {
   static const String githubOwner = 'sungback';
   static const String githubRepo = 'SnapCraft';
   static const String defaultVersion = '1.0.0';
-  static const String checksumAssetName = 'SHA256SUMS.txt';
+  static const String checksumAssetName =
+      UpdateReleaseParser.checksumAssetName;
 
   bool _isInstalling = false;
   String? _cachedCurrentVersion;
@@ -58,7 +32,7 @@ class UpdateService {
 
     const envVersion = String.fromEnvironment('APP_VERSION');
     if (envVersion.isNotEmpty) {
-      _cachedCurrentVersion = _normalizeVersion(envVersion);
+      _cachedCurrentVersion = UpdateReleaseParser.normalizeVersion(envVersion);
       return _cachedCurrentVersion!;
     }
 
@@ -75,7 +49,9 @@ class UpdateService {
             r'<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>',
           ).firstMatch(content);
           if (match != null && match.group(1) != null) {
-            final plistVer = _normalizeVersion(match.group(1)!);
+            final plistVer = UpdateReleaseParser.normalizeVersion(
+              match.group(1)!,
+            );
             if (plistVer.isNotEmpty && !plistVer.contains(r'$')) {
               _cachedCurrentVersion = plistVer;
               return _cachedCurrentVersion!;
@@ -95,7 +71,9 @@ class UpdateService {
           multiLine: true,
         ).firstMatch(content);
         if (match != null && match.group(1) != null) {
-          _cachedCurrentVersion = _normalizeVersion(match.group(1)!);
+          _cachedCurrentVersion = UpdateReleaseParser.normalizeVersion(
+            match.group(1)!,
+          );
           return _cachedCurrentVersion!;
         }
       }
@@ -149,86 +127,14 @@ class UpdateService {
 
       final body = await response.transform(utf8.decoder).join();
       final json = jsonDecode(body) as Map<String, dynamic>;
-
-      final tagName = (json['tag_name'] as String?) ?? 'v$currentVer';
-      final latestVer = _normalizeVersion(tagName);
-      final releaseTitle = (json['name'] as String?)?.trim().isNotEmpty == true
-          ? (json['name'] as String)
-          : tagName;
-      final releaseNotes = (json['body'] as String?)?.trim().isNotEmpty == true
-          ? (json['body'] as String)
-          : '새로운 버전이 출시되었습니다.';
-      final htmlUrl =
-          (json['html_url'] as String?) ??
-          'https://github.com/$githubOwner/$githubRepo/releases';
-
-      String? downloadUrl;
-      String? assetName;
-      int assetSize = 0;
-
-      final assets = (json['assets'] as List<dynamic>?) ?? const [];
-      if (Platform.isMacOS) {
-        // 자동 교체 설치를 위해 .zip 에셋을 우선 선택하고, 없으면 .dmg 선택
-        Map<String, dynamic>? selectedAsset;
-        for (final raw in assets) {
-          final asset = raw as Map<String, dynamic>;
-          final name = (asset['name'] as String? ?? '').toLowerCase();
-          if (name.contains('macos') && name.endsWith('.zip')) {
-            selectedAsset = asset;
-            break;
-          }
-        }
-        if (selectedAsset == null) {
-          for (final raw in assets) {
-            final asset = raw as Map<String, dynamic>;
-            final name = (asset['name'] as String? ?? '').toLowerCase();
-            if (name.contains('macos') && name.endsWith('.dmg')) {
-              selectedAsset = asset;
-              break;
-            }
-          }
-        }
-        if (selectedAsset != null) {
-          downloadUrl = selectedAsset['browser_download_url'] as String?;
-          assetName = selectedAsset['name'] as String?;
-          assetSize = (selectedAsset['size'] as int?) ?? 0;
-        }
-      } else if (Platform.isWindows) {
-        for (final raw in assets) {
-          final asset = raw as Map<String, dynamic>;
-          final name = (asset['name'] as String? ?? '').toLowerCase();
-          if (name.contains('windows') && name.endsWith('.zip')) {
-            downloadUrl = asset['browser_download_url'] as String?;
-            assetName = asset['name'] as String?;
-            assetSize = (asset['size'] as int?) ?? 0;
-            break;
-          }
-        }
-      }
-
-      String? checksumUrl;
-      for (final raw in assets) {
-        final asset = raw as Map<String, dynamic>;
-        if ((asset['name'] as String?) == checksumAssetName) {
-          checksumUrl = asset['browser_download_url'] as String?;
-          break;
-        }
-      }
-
-      final hasUpdate =
-          _versionDetected && isNewerVersion(currentVer, latestVer);
-      final info = ReleaseInfo(
-        checksumUrl: checksumUrl,
+      final info = UpdateReleaseParser.parseReleaseJson(
+        json,
         currentVersion: currentVer,
-        latestVersion: latestVer,
-        tagName: tagName,
-        releaseTitle: releaseTitle,
-        releaseNotes: releaseNotes,
-        htmlUrl: htmlUrl,
-        downloadUrl: downloadUrl,
-        assetName: assetName,
-        assetSize: assetSize,
-        hasUpdate: hasUpdate,
+        versionDetected: _versionDetected,
+        isMacOS: Platform.isMacOS,
+        isWindows: Platform.isWindows,
+        defaultReleasesUrl:
+            'https://github.com/$githubOwner/$githubRepo/releases',
       );
       _latestReleaseInfo = info;
       return info;
@@ -449,16 +355,8 @@ class UpdateService {
   }
 
   /// `sha256sum` 형식("<해시>  <파일명>")에서 파일의 해시를 소문자로 반환한다. 없으면 null.
-  static String? parseChecksum(String sums, String assetName) {
-    for (final line in const LineSplitter().convert(sums)) {
-      final match = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$')
-          .firstMatch(line);
-      if (match != null && match.group(2) == assetName) {
-        return match.group(1)!.toLowerCase();
-      }
-    }
-    return null;
-  }
+  static String? parseChecksum(String sums, String assetName) =>
+      UpdateReleaseParser.parseChecksum(sums, assetName);
 
   /// 브라우저로 지정된 URL을 엽니다. 열지 못하면 false를 반환합니다.
   Future<bool> openUrl(String url) async {
@@ -480,39 +378,6 @@ class UpdateService {
   }
 
   /// 두 시맨틱 버전 문자열(예: 1.0.0 vs 1.0.1)을 비교하여 latest가 더 최신이면 true를 반환합니다.
-  static bool isNewerVersion(String current, String latest) {
-    final currParts = _parseVersionParts(current);
-    final latestParts = _parseVersionParts(latest);
-    final length = currParts.length > latestParts.length
-        ? currParts.length
-        : latestParts.length;
-
-    for (int i = 0; i < length; i++) {
-      final c = i < currParts.length ? currParts[i] : 0;
-      final l = i < latestParts.length ? latestParts[i] : 0;
-      if (l > c) return true;
-      if (l < c) return false;
-    }
-    return false;
-  }
-
-  static String _normalizeVersion(String raw) {
-    var cleaned = raw.trim();
-    if (cleaned.startsWith('v') || cleaned.startsWith('V')) {
-      cleaned = cleaned.substring(1);
-    }
-    final plusIndex = cleaned.indexOf('+');
-    if (plusIndex != -1) {
-      cleaned = cleaned.substring(0, plusIndex);
-    }
-    return cleaned.trim();
-  }
-
-  static List<int> _parseVersionParts(String version) {
-    final normalized = _normalizeVersion(version).split('-').first;
-    return normalized
-        .split('.')
-        .map((part) => int.tryParse(part.trim()) ?? 0)
-        .toList();
-  }
+  static bool isNewerVersion(String current, String latest) =>
+      UpdateReleaseParser.isNewerVersion(current, latest);
 }

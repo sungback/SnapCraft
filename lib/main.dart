@@ -5,17 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'controllers/update_coordinator.dart';
 import 'controllers/workspace_controller.dart';
-import 'models/capture_item.dart';
 import 'services/export_service.dart';
 import 'services/hotkey_service.dart';
 import 'services/startup_service.dart';
 import 'services/tray_service.dart';
 import 'services/update_service.dart';
+import 'theme/app_colors.dart';
 import 'widgets/annotation_canvas.dart';
+import 'widgets/bottom_status_bar.dart';
 import 'widgets/empty_workspace.dart';
 import 'widgets/history_sidebar.dart';
 import 'widgets/ocr_result_dialog.dart';
+import 'widgets/pinned_capture_view.dart';
 import 'widgets/shortcut_settings_dialog.dart';
 import 'widgets/top_toolbar.dart';
 import 'widgets/update_dialog.dart';
@@ -33,7 +36,7 @@ Future<void> main(List<String> args) async {
     // Windows에서 backgroundColor를 지정하면 window_manager가
     // SetWindowCompositionAttribute(ACCENT_ENABLE_GRADIENT)를 호출하여
     // DWM 기본 타이틀바의 최소화/최대화/닫기 버튼을 덮어쓰는 문제가 발생하므로 macOS에서만 지정
-    backgroundColor: Platform.isMacOS ? const Color(0xFF14161C) : null,
+    backgroundColor: Platform.isMacOS ? AppColors.background : null,
     titleBarStyle: TitleBarStyle.normal,
     windowButtonVisibility: true,
     title: 'SnapCraft - 화면 캡쳐 & 마크업',
@@ -65,11 +68,11 @@ class SnapCraftApp extends StatelessWidget {
       darkTheme: ThemeData(
         brightness: Brightness.dark,
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFF14161C),
+        scaffoldBackgroundColor: AppColors.background,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF3B82F6),
+          seedColor: AppColors.primary,
           brightness: Brightness.dark,
-          surface: const Color(0xFF1E2028),
+          surface: AppColors.surface,
         ),
       ),
       home: const SnapCraftHomeScreen(),
@@ -86,24 +89,19 @@ class SnapCraftHomeScreen extends StatefulWidget {
 
 class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     with WindowListener {
-  static const _updateCheckInterval = Duration(hours: 1);
-  static const _resumeRecheckCooldown = Duration(minutes: 15);
-
   final WorkspaceController _controller = WorkspaceController();
+  late final UpdateCoordinator _updateCoordinator;
 
   bool _isPinned = false;
   Size? _savedWindowSize;
   Offset? _savedWindowPosition;
-  String _appVersion = UpdateService.defaultVersion;
-  ReleaseInfo? _latestReleaseInfo;
-  Timer? _updateCheckTimer;
-  DateTime? _lastUpdateCheckAt;
-  String? _notifiedUpdateVersion;
-  bool _isCheckingUpdateSilently = false;
 
   @override
   void initState() {
     super.initState();
+    _updateCoordinator = UpdateCoordinator(
+      onNewReleaseAvailable: _notifyNewRelease,
+    );
     windowManager.addListener(this);
     _initServices();
     _controller.loadExportSettings();
@@ -111,8 +109,8 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
 
   @override
   void dispose() {
-    _updateCheckTimer?.cancel();
     windowManager.removeListener(this);
+    _updateCoordinator.dispose();
     _controller.dispose();
     TrayService.instance.dispose();
     super.dispose();
@@ -136,14 +134,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     }
     await windowManager.show();
     await windowManager.focus();
-
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
-      final lastChecked = _lastUpdateCheckAt;
-      if (lastChecked == null ||
-          DateTime.now().difference(lastChecked) >= _resumeRecheckCooldown) {
-        unawaited(_checkUpdateSilently());
-      }
-    }
+    unawaited(_updateCoordinator.checkIfCooldownElapsed());
   }
 
   Future<void> _initServices() async {
@@ -157,79 +148,54 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       onShowWindow: _showAppWindow,
       onTriggerCapture: (mode) => _controller.triggerCapture(mode),
     );
+    await _updateCoordinator.init();
 
-    final ver = await UpdateService.instance.getCurrentVersion();
-    if (mounted) {
-      setState(() {
-        _appVersion = ver;
-      });
-    }
-
-    // 앱 시작 후 및 주기적(1시간마다) 백그라운드에서 최신 릴리즈 자동 확인 (단위 테스트 환경 제외)
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _checkUpdateSilently();
-      });
-      _updateCheckTimer?.cancel();
-      _updateCheckTimer = Timer.periodic(_updateCheckInterval, (_) {
-        _checkUpdateSilently();
+        _updateCoordinator.checkSilently();
       });
     }
   }
 
-  Future<void> _checkUpdateSilently() async {
-    if (_isCheckingUpdateSilently) return;
-    _isCheckingUpdateSilently = true;
-    try {
-      _lastUpdateCheckAt = DateTime.now();
-      final info = await UpdateService.instance.checkForUpdate();
-      if (!mounted || info == null) return;
+  void _showSnackBar(
+    String message, {
+    Duration duration = const Duration(seconds: 2),
+    double? width,
+    SnackBarAction? action,
+  }) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: duration,
+        behavior: SnackBarBehavior.floating,
+        width: width,
+        action: action,
+      ),
+    );
+  }
 
-      setState(() {
-        _latestReleaseInfo = info;
-      });
-
-      if (info.hasUpdate && _notifiedUpdateVersion != info.latestVersion) {
-        _notifiedUpdateVersion = info.latestVersion;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '새 버전(v${info.latestVersion})이 출시되었습니다! 현재 버전: v${info.currentVersion}',
-            ),
-            duration: const Duration(seconds: 6),
-            behavior: SnackBarBehavior.floating,
-            width: 460,
-            action: SnackBarAction(label: '업데이트', onPressed: _openUpdateDialog),
-          ),
-        );
-      }
-    } finally {
-      _isCheckingUpdateSilently = false;
-    }
+  void _notifyNewRelease(ReleaseInfo info) {
+    _showSnackBar(
+      '새 버전(v${info.latestVersion})이 출시되었습니다! 현재 버전: v${info.currentVersion}',
+      duration: const Duration(seconds: 6),
+      width: 460,
+      action: SnackBarAction(label: '업데이트', onPressed: _openUpdateDialog),
+    );
   }
 
   Future<void> _extractText() async {
     final result = await _controller.extractText();
     if (!mounted) return;
     if (result.emptyMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.emptyMessage!),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          width: 360,
-        ),
-      );
+      _showSnackBar(result.emptyMessage!, width: 360);
       return;
     }
     if (result.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.errorMessage!),
-          duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          width: 420,
-        ),
+      _showSnackBar(
+        result.errorMessage!,
+        duration: const Duration(seconds: 3),
+        width: 420,
       );
       return;
     }
@@ -247,27 +213,13 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
   Future<void> _copyForAgent(String template) async {
     final ok = await _controller.copyForAgent(template);
     if (!mounted || !ok) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('에이전트용 프롬프트가 클립보드에 복사되었습니다!'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        width: 380,
-      ),
-    );
+    _showSnackBar('에이전트용 프롬프트가 클립보드에 복사되었습니다!', width: 380);
   }
 
   Future<void> _copyToClipboard() async {
     final ok = await _controller.copyToClipboard();
     if (!mounted || !ok) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('클립보드에 복사되었습니다 (Cmd/Ctrl + V로 붙여넣기 가능)'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        width: 420,
-      ),
-    );
+    _showSnackBar('클립보드에 복사되었습니다 (Cmd/Ctrl + V로 붙여넣기 가능)', width: 420);
   }
 
   Future<void> _saveToFile({bool chooseLocation = false}) async {
@@ -275,12 +227,9 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       chooseLocation: chooseLocation,
     );
     if (!mounted || savedPath == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('PNG 저장 완료: $savedPath'),
-        duration: const Duration(seconds: 3),
-        behavior: SnackBarBehavior.floating,
-      ),
+    _showSnackBar(
+      'PNG 저장 완료: $savedPath',
+      duration: const Duration(seconds: 3),
     );
   }
 
@@ -349,23 +298,30 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
   Future<void> _openUpdateDialog() async {
     await showDialog<void>(
       context: context,
-      builder: (_) => UpdateDialog(initialReleaseInfo: _latestReleaseInfo),
+      builder: (_) => UpdateDialog(
+        initialReleaseInfo: _updateCoordinator.latestReleaseInfo,
+      ),
     );
     if (!mounted) return;
-    setState(() {
-      _latestReleaseInfo = UpdateService.instance.latestReleaseInfo;
-    });
+    _updateCoordinator.syncFromService();
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _controller,
+      listenable: Listenable.merge([_controller, _updateCoordinator]),
       builder: (context, _) {
         final current = _controller.selectedItem;
 
         if (_isPinned && current != null) {
-          return _buildPinnedView(current);
+          return PinnedCaptureView(
+            captureItem: current,
+            selectedTool: _controller.selectedTool,
+            selectedColor: _controller.selectedColor,
+            strokeWidth: _controller.strokeWidth,
+            onAddAnnotation: _controller.addAnnotation,
+            onUnpin: _togglePinMode,
+          );
         }
 
         return CallbackShortcuts(
@@ -442,9 +398,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
                     onOpenShortcutSettings: _openShortcutSettings,
                     onOpenUpdateDialog: _openUpdateDialog,
                     availableUpdateVersion:
-                        (_latestReleaseInfo?.hasUpdate ?? false)
-                        ? _latestReleaseInfo?.latestVersion
-                        : null,
+                        _updateCoordinator.availableUpdateVersion,
                     isCropping: _controller.isCropping,
                     onToggleCrop: _controller.toggleCrop,
                     onExtractText: _extractText,
@@ -468,7 +422,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
                         ),
                         Expanded(
                           child: Container(
-                            color: const Color(0xFF14161C),
+                            color: AppColors.background,
                             child: current == null
                                 ? EmptyWorkspaceView(
                                     onTriggerCapture:
@@ -500,133 +454,21 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
                       ],
                     ),
                   ),
-                  _buildBottomStatusBar(current),
+                  BottomStatusBar(
+                    statusMessage: _controller.statusMessage,
+                    currentItem: current,
+                    hideWindowDuringCapture:
+                        _controller.hideWindowDuringCapture,
+                    onToggleHideWindow:
+                        _controller.toggleHideWindowDuringCapture,
+                    appVersion: _updateCoordinator.appVersion,
+                  ),
                 ],
               ),
             ),
           ),
         );
       },
-    );
-  }
-
-  Widget _buildPinnedView(CaptureItem current) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF14161C),
-      body: Column(
-        children: [
-          Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            color: const Color(0xFF1E2028),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.push_pin_rounded,
-                  size: 16,
-                  color: Color(0xFF60A5FA),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '핀 고정 (${current.resolutionLabel})',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white70,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: _togglePinMode,
-                  tooltip: '원래 크기로 복귀',
-                  icon: const Icon(Icons.open_in_full_rounded, size: 16),
-                  color: Colors.white70,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: AnnotationCanvas(
-              key: ValueKey(current.id),
-              captureItem: current,
-              selectedTool: _controller.selectedTool,
-              selectedColor: _controller.selectedColor,
-              strokeWidth: _controller.strokeWidth,
-              onAddAnnotation: _controller.addAnnotation,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomStatusBar(CaptureItem? current) {
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: const BoxDecoration(
-        color: Color(0xFF191B22),
-        border: Border(top: BorderSide(color: Color(0xFF2B2E3B), width: 1)),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            size: 14,
-            color: Colors.white54,
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text(
-              _controller.statusMessage,
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (current != null) ...[
-            Text(
-              '해상도: ${current.resolutionLabel}  |  마크업: ${current.annotations.length}개',
-              style: const TextStyle(fontSize: 11.5, color: Colors.white54),
-            ),
-            const SizedBox(width: 14),
-          ],
-          InkWell(
-            onTap: _controller.toggleHideWindowDuringCapture,
-            borderRadius: BorderRadius.circular(4),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _controller.hideWindowDuringCapture
-                        ? Icons.check_box_rounded
-                        : Icons.check_box_outline_blank_rounded,
-                    size: 15,
-                    color: _controller.hideWindowDuringCapture
-                        ? const Color(0xFF60A5FA)
-                        : Colors.white54,
-                  ),
-                  const SizedBox(width: 5),
-                  const Text(
-                    '캡쳐 시 앱 창 자동 숨김',
-                    style: TextStyle(fontSize: 11.5, color: Colors.white70),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            'v$_appVersion',
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.white38,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -17,6 +17,21 @@ enum AnnotationTool {
   const AnnotationTool(this.label, this.tooltip);
 }
 
+/// 마크업 팔레트 기본 색상 목록
+const List<Color> annotationPaletteColors = [
+  Color(0xFFFF3B30), // Red
+  Color(0xFFFF9500), // Orange
+  Color(0xFFFFCC00), // Yellow
+  Color(0xFF34C759), // Green
+  Color(0xFF00C7BE), // Teal
+  Color(0xFF007AFF), // Blue
+  Color(0xFFAF52DE), // Purple
+  Color(0xFFFFFFFF), // White
+];
+
+/// 마크업 선 굵기 프리셋
+const List<double> annotationStrokeWidths = [3.0, 5.0, 9.0];
+
 /// 단일 마크업(주석) 요소 데이터 모델
 /// 모든 좌표(points)는 원본 이미지 픽셀 좌표계(0..imageWidth, 0..imageHeight)로 저장됩니다.
 class AnnotationItem {
@@ -70,17 +85,25 @@ class AnnotationItem {
     return Rect.fromPoints(points.first, points.last);
   }
 
+  /// 스텝 카운터 원 반지름(원본 이미지 좌표계, 렌더링/히트테스트 공용)
+  double get stepCounterRadius => (strokeWidth * 3.6).clamp(14.0, 36.0);
+
+  /// 텍스트 주석 폰트 크기(원본 이미지 좌표계, 렌더링/히트테스트 공용)
+  double get textFontSize => (strokeWidth * 4.5).clamp(16.0, 56.0);
+
   /// 선택 하이라이트 및 히트 테스트용 바운딩 박스(원본 이미지 좌표계)
   Rect get hitBounds {
     if (points.isEmpty) return Rect.zero;
 
     switch (tool) {
       case AnnotationTool.stepCounter:
-        final radius = (strokeWidth * 2.6).clamp(14.0, 32.0);
-        return Rect.fromCircle(center: points.first, radius: radius + 6);
+        return Rect.fromCircle(
+          center: points.first,
+          radius: stepCounterRadius + 6,
+        );
       case AnnotationTool.text:
         final origin = points.first;
-        final fontSize = (strokeWidth * 3.8).clamp(16.0, 44.0);
+        final fontSize = textFontSize;
         final lines = (text ?? '').split('\n');
         final maxChars = lines.fold<int>(
           1,
@@ -122,8 +145,8 @@ class AnnotationItem {
       case AnnotationTool.select:
         return false;
       case AnnotationTool.stepCounter:
-        final radius = (strokeWidth * 2.6).clamp(14.0, 32.0);
-        return (imagePoint - points.first).distance <= radius + tolerance;
+        return (imagePoint - points.first).distance <=
+            stepCounterRadius + tolerance;
       case AnnotationTool.text:
         return hitBounds.inflate(tolerance).contains(imagePoint);
       case AnnotationTool.rectangle:

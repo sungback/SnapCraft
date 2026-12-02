@@ -1,9 +1,43 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:path_provider/path_provider.dart';
 
 /// Capture originals and exported clipboard files have independent lifetimes.
 class CaptureFiles {
+  static final RegExp _staleFilePattern = RegExp(
+    r'^(snap(_(import|paste|crop))?|clipboard|agent)_\d+\.png$',
+  );
+
+  static Future<Directory> ensureCapturesDir() async {
+    final temp = await getTemporaryDirectory();
+    final dir = Directory('${temp.path}/snap_craft_captures');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  static Future<Directory> ensureClipboardDir() async {
+    final temp = await getTemporaryDirectory();
+    final dir = Directory('${temp.path}/snap_craft_clipboard');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  static Future<ui.Image> decodeImage(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec.dispose();
+    }
+  }
+
   static Future<void> deleteOriginal(String path) async {
     try {
       final file = File(path);
@@ -28,32 +62,13 @@ class CaptureFiles {
           continue;
         }
         final base = entry.uri.pathSegments.last;
-        if (!RegExp(r'^(snap|clipboard)_\d+\.png$').hasMatch(base)) continue;
+        if (!_staleFilePattern.hasMatch(base)) continue;
         try {
           if ((await entry.stat()).modified.isBefore(cutoff)) {
             await entry.delete();
           }
         } on FileSystemException {
           // Best effort: another process or the OS may have removed it.
-        }
-      }
-    }
-    final updates = Directory('${temp.path}/snap_craft_update');
-    if (await updates.exists()) {
-      await for (final entry in updates.list(followLinks: false)) {
-        if (entry is! Directory ||
-            !entry.uri.pathSegments
-                .where((part) => part.isNotEmpty)
-                .last
-                .startsWith('install_')) {
-          continue;
-        }
-        try {
-          if ((await entry.stat()).modified.isBefore(cutoff)) {
-            await entry.delete(recursive: true);
-          }
-        } on FileSystemException {
-          // Keep installation artifacts if they cannot safely be removed.
         }
       }
     }

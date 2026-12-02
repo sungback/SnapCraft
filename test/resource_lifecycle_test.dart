@@ -201,6 +201,34 @@ void main() {
     },
   );
 
+  test(
+    'stale cleanup removes expired import, paste, crop, and agent temp pngs',
+    () async {
+      final capturesDir = await Directory(
+        '${temp.path}/snap_craft_captures',
+      ).create();
+      final clipboardDir = await Directory(
+        '${temp.path}/snap_craft_clipboard',
+      ).create();
+      final old = DateTime.now().subtract(const Duration(days: 8));
+      final staleFiles = [
+        await File('${capturesDir.path}/snap_1.png').writeAsString('s'),
+        await File('${capturesDir.path}/snap_import_2.png').writeAsString('i'),
+        await File('${capturesDir.path}/snap_paste_3.png').writeAsString('p'),
+        await File('${capturesDir.path}/snap_crop_4.png').writeAsString('c'),
+        await File('${clipboardDir.path}/agent_5.png').writeAsString('a'),
+      ];
+      for (final file in staleFiles) {
+        await file.setLastModified(old);
+      }
+
+      await CaptureFiles.cleanStale();
+      for (final file in staleFiles) {
+        expect(await file.exists(), isFalse);
+      }
+    },
+  );
+
   test('clipboard export survives deletion of capture original', () async {
     final item = await capture(annotated: false);
     String? clipboardPath;

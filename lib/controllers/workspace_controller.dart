@@ -13,17 +13,29 @@ import '../services/capture_service.dart';
 import '../services/export_service.dart';
 import '../services/export_settings_service.dart';
 import '../services/ocr_service.dart';
-import '../widgets/top_toolbar.dart';
+
+/// 클립보드 복사 요청 사유
+enum ClipboardCopyReason { manual, redaction, crop }
 
 /// 워크스페이스의 캡쳐 히스토리, 마크업 편집, 자르기, 내보내기 상태를 관리합니다.
 class WorkspaceController extends ChangeNotifier {
   static const int maxHistoryItems = 20;
   static const int maxHistoryBytes = 256 * 1024 * 1024;
 
-  WorkspaceController({ExportSettingsService? exportSettings})
-    : _exportSettings = exportSettings ?? ExportSettingsService();
+  WorkspaceController({
+    ExportSettingsService? exportSettings,
+    CaptureService? captureService,
+    ExportService? exportService,
+    OcrService? ocrService,
+  }) : _exportSettings = exportSettings ?? ExportSettingsService(),
+       _captureService = captureService ?? CaptureService.instance,
+       _exportService = exportService ?? ExportService.instance,
+       _ocrService = ocrService ?? OcrService.instance;
 
   final ExportSettingsService _exportSettings;
+  final CaptureService _captureService;
+  final ExportService _exportService;
+  final OcrService _ocrService;
   final List<CaptureItem> _history = [];
 
   CaptureItem? _selectedItem;
@@ -31,7 +43,7 @@ class WorkspaceController extends ChangeNotifier {
   int _clipboardRequest = 0;
 
   AnnotationTool _selectedTool = AnnotationTool.pen;
-  Color _selectedColor = TopToolbar.paletteColors.first;
+  Color _selectedColor = annotationPaletteColors.first;
   double _strokeWidth = 5.0;
 
   bool _isCropping = false;
@@ -65,6 +77,12 @@ class WorkspaceController extends ChangeNotifier {
     if (!_disposed) {
       notifyListeners();
     }
+  }
+
+  void _disposeOrphanCapture(CaptureItem? item) {
+    if (item == null) return;
+    item.dispose();
+    unawaited(CaptureFiles.deleteOriginal(item.filePath));
   }
 
   void _releaseCapture(CaptureItem item) {
@@ -174,13 +192,12 @@ class WorkspaceController extends ChangeNotifier {
     _notify();
 
     try {
-      final item = await CaptureService.instance.capture(
+      final item = await _captureService.capture(
         mode,
         hideAppWindow: _hideWindowDuringCapture,
       );
       if (_disposed) {
-        item?.dispose();
-        if (item != null) unawaited(CaptureFiles.deleteOriginal(item.filePath));
+        _disposeOrphanCapture(item);
         return;
       }
 
@@ -199,7 +216,7 @@ class WorkspaceController extends ChangeNotifier {
           _exportSettings.autoSave &&
           _exportSettings.directory != null) {
         try {
-          final savedPath = await ExportService.instance.saveToFile(
+          final savedPath = await _exportService.saveToFile(
             item,
             directory: _exportSettings.directory!,
           );
@@ -236,10 +253,9 @@ class WorkspaceController extends ChangeNotifier {
       final path = result?.files.single.path;
       if (path == null || path.isEmpty || _disposed) return;
 
-      final item = await CaptureService.instance.createFromFile(path);
+      final item = await _captureService.createFromFile(path);
       if (_disposed) {
-        item?.dispose();
-        if (item != null) unawaited(CaptureFiles.deleteOriginal(item.filePath));
+        _disposeOrphanCapture(item);
         return;
       }
       if (item == null) {
@@ -275,13 +291,12 @@ class WorkspaceController extends ChangeNotifier {
         return;
       }
 
-      final item = await CaptureService.instance.createFromBytes(
+      final item = await _captureService.createFromBytes(
         bytes,
         prefix: 'paste',
       );
       if (_disposed) {
-        item?.dispose();
-        if (item != null) unawaited(CaptureFiles.deleteOriginal(item.filePath));
+        _disposeOrphanCapture(item);
         return;
       }
       if (item == null) return;
@@ -302,19 +317,6 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
-  void _pushUndoSnapshot(CaptureItem item, String actionLabel) {
-    item.undoStack.add(
-      AnnotationHistoryEntry(
-        annotations: item.annotations,
-        actionLabel: actionLabel,
-      ),
-    );
-    if (item.undoStack.length > CaptureItem.maxUndoSteps) {
-      item.undoStack.removeAt(0);
-    }
-    item.redoStack.clear();
-  }
-
   void _syncSelection(CaptureItem item) {
     if (_selectedAnnotationId != null &&
         !item.annotations.any((a) => a.id == _selectedAnnotationId)) {
@@ -325,14 +327,14 @@ class WorkspaceController extends ChangeNotifier {
   void addAnnotation(AnnotationItem annotation) {
     final current = _selectedItem;
     if (current == null) return;
-    _pushUndoSnapshot(current, '${annotation.tool.label} 추가');
+    current.pushUndoSnapshot('${annotation.tool.label} 추가');
     current.annotations.add(annotation);
     _selectedAnnotationId = annotation.id;
     _statusMessage = '${annotation.tool.label} 주석이 추가되었습니다.';
     _notify();
 
     if (annotation.tool == AnnotationTool.redaction) {
-      unawaited(copyToClipboard(automatic: true));
+      unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
     }
   }
 
@@ -341,7 +343,7 @@ class WorkspaceController extends ChangeNotifier {
     if (current == null) return;
     final idx = current.annotations.indexWhere((a) => a.id == updated.id);
     if (idx == -1) return;
-    _pushUndoSnapshot(current, '${updated.tool.label} 이동');
+    current.pushUndoSnapshot('${updated.tool.label} 이동');
     current.annotations[idx] = updated;
     _selectedAnnotationId = updated.id;
     _statusMessage = '${updated.tool.label} 주석을 이동했습니다.';
@@ -355,7 +357,7 @@ class WorkspaceController extends ChangeNotifier {
     final idx = current.annotations.indexWhere((a) => a.id == targetId);
     if (idx == -1) return;
     _clipboardRequest++;
-    _pushUndoSnapshot(current, '${current.annotations[idx].tool.label} 삭제');
+    current.pushUndoSnapshot('${current.annotations[idx].tool.label} 삭제');
     final removed = current.annotations.removeAt(idx);
     if (_selectedAnnotationId == targetId) {
       _selectedAnnotationId = null;
@@ -366,18 +368,10 @@ class WorkspaceController extends ChangeNotifier {
 
   void undo() {
     final current = _selectedItem;
-    if (current == null || !current.canUndo) return;
+    if (current == null) return;
+    final previous = current.undo();
+    if (previous == null) return;
     _clipboardRequest++;
-    final previous = current.undoStack.removeLast();
-    current.redoStack.add(
-      AnnotationHistoryEntry(
-        annotations: current.annotations,
-        actionLabel: previous.actionLabel,
-      ),
-    );
-    current.annotations
-      ..clear()
-      ..addAll(previous.annotations);
     _syncSelection(current);
     _statusMessage = '실행 취소됨 (${previous.actionLabel})';
     _notify();
@@ -385,18 +379,10 @@ class WorkspaceController extends ChangeNotifier {
 
   void redo() {
     final current = _selectedItem;
-    if (current == null || !current.canRedo) return;
+    if (current == null) return;
+    final next = current.redo();
+    if (next == null) return;
     _clipboardRequest++;
-    final next = current.redoStack.removeLast();
-    current.undoStack.add(
-      AnnotationHistoryEntry(
-        annotations: current.annotations,
-        actionLabel: next.actionLabel,
-      ),
-    );
-    current.annotations
-      ..clear()
-      ..addAll(next.annotations);
     _syncSelection(current);
     _statusMessage = '다시 실행됨 (${next.actionLabel})';
     _notify();
@@ -406,7 +392,7 @@ class WorkspaceController extends ChangeNotifier {
     final current = _selectedItem;
     if (current == null || current.annotations.isEmpty) return;
     _clipboardRequest++;
-    _pushUndoSnapshot(current, '마크업 전체 초기화');
+    current.pushUndoSnapshot('마크업 전체 초기화');
     current.annotations.clear();
     _selectedAnnotationId = null;
     _statusMessage = '모든 마크업 주석을 초기화했습니다.';
@@ -448,13 +434,12 @@ class WorkspaceController extends ChangeNotifier {
     }
 
     try {
-      final cropped = await ExportService.instance.cropCapture(
+      final cropped = await _exportService.cropCapture(
         item: current,
         cropRect: cropRect,
       );
       if (_disposed) {
-        cropped.dispose();
-        unawaited(CaptureFiles.deleteOriginal(cropped.filePath));
+        _disposeOrphanCapture(cropped);
         return;
       }
 
@@ -472,7 +457,7 @@ class WorkspaceController extends ChangeNotifier {
       _notify();
 
       _releaseCapture(current);
-      unawaited(copyToClipboard(automatic: true));
+      unawaited(copyToClipboard(reason: ClipboardCopyReason.crop));
     } catch (e) {
       if (!_disposed) {
         _statusMessage = '자르기 실패: $e';
@@ -492,7 +477,7 @@ class WorkspaceController extends ChangeNotifier {
     _notify();
 
     try {
-      final text = await OcrService.instance.recognizeText(current);
+      final text = await _ocrService.recognizeText(current);
       if (_disposed) {
         return (text: null, emptyMessage: null, errorMessage: null);
       }
@@ -525,7 +510,7 @@ class WorkspaceController extends ChangeNotifier {
     final current = _selectedItem;
     if (current == null) return false;
     try {
-      final text = await ExportService.instance.copyForAgent(
+      final text = await _exportService.copyForAgent(
         current,
         template: template,
       );
@@ -542,7 +527,9 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
-  Future<bool> copyToClipboard({bool automatic = false}) async {
+  Future<bool> copyToClipboard({
+    ClipboardCopyReason reason = ClipboardCopyReason.manual,
+  }) async {
     final current = _selectedItem;
     if (current == null) return false;
     final request = ++_clipboardRequest;
@@ -551,22 +538,31 @@ class WorkspaceController extends ChangeNotifier {
         request == _clipboardRequest &&
         _selectedItem == current;
 
-    _statusMessage = automatic
-        ? '보안 가림 이미지를 클립보드에 자동 복사 중...'
-        : '클립보드에 이미지 복사 중...';
+    _statusMessage = switch (reason) {
+      ClipboardCopyReason.redaction => '보안 가림 이미지를 클립보드에 자동 복사 중...',
+      ClipboardCopyReason.crop => '잘라낸 이미지를 클립보드에 자동 복사 중...',
+      ClipboardCopyReason.manual => '클립보드에 이미지 복사 중...',
+    };
     _notify();
 
-    final ok = await ExportService.instance.copyToClipboard(
+    final ok = await _exportService.copyToClipboard(
       current,
       shouldCopy: isCurrent,
     );
     if (!isCurrent()) return false;
 
-    _statusMessage = automatic
-        ? (ok
-              ? '보안 가림이 반영된 이미지를 클립보드에 자동 복사했습니다.'
-              : '보안 가림 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.')
-        : (ok ? '마크업이 반영된 이미지를 클립보드에 복사했습니다!' : '클립보드 복사에 실패했습니다.');
+    _statusMessage = switch (reason) {
+      ClipboardCopyReason.redaction =>
+        ok
+            ? '보안 가림이 반영된 이미지를 클립보드에 자동 복사했습니다.'
+            : '보안 가림 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.',
+      ClipboardCopyReason.crop =>
+        ok
+            ? '잘라낸 이미지를 클립보드에 자동 복사했습니다.'
+            : '잘라낸 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.',
+      ClipboardCopyReason.manual =>
+        ok ? '마크업이 반영된 이미지를 클립보드에 복사했습니다!' : '클립보드 복사에 실패했습니다.',
+    };
     _notify();
     return ok;
   }
@@ -659,7 +655,7 @@ class WorkspaceController extends ChangeNotifier {
     _notify();
 
     try {
-      final savedPath = await ExportService.instance.saveToFile(
+      final savedPath = await _exportService.saveToFile(
         current,
         directory: directory,
       );

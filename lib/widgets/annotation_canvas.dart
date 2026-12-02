@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +6,8 @@ import '../models/annotation.dart';
 import '../models/capture_item.dart';
 import 'canvas_overlays.dart';
 import 'canvas_painter.dart';
+import 'canvas_viewport.dart';
+import 'text_annotation_dialog.dart';
 
 class AnnotationCanvas extends StatefulWidget {
   final CaptureItem captureItem;
@@ -48,9 +48,6 @@ class AnnotationCanvas extends StatefulWidget {
 }
 
 class _AnnotationCanvasState extends State<AnnotationCanvas> {
-  static const double _minZoom = 0.5;
-  static const double _maxZoom = 5.0;
-
   AnnotationItem? _activeDraft;
   AnnotationItem? _draggingAnnotationOriginal;
   AnnotationItem? _draggingAnnotationPreview;
@@ -76,61 +73,30 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     }
   }
 
-  double _baseScaleFor(BoxConstraints constraints) {
-    final availW = math.max(100.0, constraints.maxWidth - 40);
-    final availH = math.max(100.0, constraints.maxHeight - 40);
-    return math.min(
-      availW / widget.captureItem.width,
-      availH / widget.captureItem.height,
-    );
-  }
-
-  Offset _imageOriginInViewport(BoxConstraints constraints, double scale) {
-    final scaledW = widget.captureItem.width * scale;
-    final scaledH = widget.captureItem.height * scale;
-    return Offset(
-      (constraints.maxWidth - scaledW) / 2 + _panOffset.dx,
-      (constraints.maxHeight - scaledH) / 2 + _panOffset.dy,
-    );
-  }
-
-  Offset _clampPan(Offset pan, BoxConstraints constraints, double scale) {
-    final scaledW = widget.captureItem.width * scale;
-    final scaledH = widget.captureItem.height * scale;
-    final maxPanX = math.max(0.0, scaledW * 0.5 + constraints.maxWidth * 0.25);
-    final maxPanY = math.max(0.0, scaledH * 0.5 + constraints.maxHeight * 0.25);
-    return Offset(
-      pan.dx.clamp(-maxPanX, maxPanX),
-      pan.dy.clamp(-maxPanY, maxPanY),
+  CanvasViewportTransform _viewportFor(BoxConstraints constraints) {
+    return CanvasViewportTransform(
+      imageWidth: widget.captureItem.width,
+      imageHeight: widget.captureItem.height,
+      viewportSize: Size(constraints.maxWidth, constraints.maxHeight),
+      zoom: _zoom,
+      panOffset: _panOffset,
     );
   }
 
   void _setZoom(
     double nextZoom,
-    BoxConstraints constraints, {
+    CanvasViewportTransform viewport, {
     Offset? focalViewportPoint,
   }) {
-    final clampedZoom = nextZoom.clamp(_minZoom, _maxZoom);
-    if ((clampedZoom - _zoom).abs() < 0.001) return;
-
-    final baseScale = _baseScaleFor(constraints);
-    final oldScale = baseScale * _zoom;
-    final newScale = baseScale * clampedZoom;
-
-    var nextPan = _panOffset;
-    if (focalViewportPoint != null) {
-      final oldOrigin = _imageOriginInViewport(constraints, oldScale);
-      final imagePt = (focalViewportPoint - oldOrigin) / oldScale;
-      final newCenterOrigin = Offset(
-        (constraints.maxWidth - widget.captureItem.width * newScale) / 2,
-        (constraints.maxHeight - widget.captureItem.height * newScale) / 2,
-      );
-      nextPan = focalViewportPoint - newCenterOrigin - imagePt * newScale;
-    }
+    final result = viewport.zoomAround(
+      nextZoom,
+      focalViewportPoint: focalViewportPoint,
+    );
+    if (result.zoom == _zoom && result.panOffset == _panOffset) return;
 
     setState(() {
-      _zoom = clampedZoom;
-      _panOffset = _clampPan(nextPan, constraints, newScale);
+      _zoom = result.zoom;
+      _panOffset = result.panOffset;
     });
   }
 
@@ -139,22 +105,6 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
       _zoom = 1.0;
       _panOffset = Offset.zero;
     });
-  }
-
-  Offset _toImageCoordinates(
-    Offset localPosition,
-    Offset imageOrigin,
-    double scale,
-  ) {
-    final x = ((localPosition.dx - imageOrigin.dx) / scale).clamp(
-      0.0,
-      widget.captureItem.width.toDouble(),
-    );
-    final y = ((localPosition.dy - imageOrigin.dy) / scale).clamp(
-      0.0,
-      widget.captureItem.height.toDouble(),
-    );
-    return Offset(x, y);
   }
 
   AnnotationItem? _hitTestTopAnnotation(Offset imagePoint, double scale) {
@@ -170,27 +120,18 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
 
   void _handlePanStart(
     DragStartDetails details,
-    Offset imageOrigin,
-    double scale,
+    CanvasViewportTransform viewport,
   ) {
+    final startPt = viewport.toImageCoordinates(details.localPosition);
+
     if (widget.isCropping) {
-      final startPt = _toImageCoordinates(
-        details.localPosition,
-        imageOrigin,
-        scale,
-      );
       _cropStartPoint = startPt;
       widget.onCropRectChanged?.call(Rect.fromPoints(startPt, startPt));
       return;
     }
 
     if (widget.selectedTool == AnnotationTool.select) {
-      final startPt = _toImageCoordinates(
-        details.localPosition,
-        imageOrigin,
-        scale,
-      );
-      final hit = _hitTestTopAnnotation(startPt, scale);
+      final hit = _hitTestTopAnnotation(startPt, viewport.scale);
       if (hit != null) {
         widget.onSelectAnnotation?.call(hit.id);
         setState(() {
@@ -216,12 +157,8 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
       return;
     }
 
-    final startPt = _toImageCoordinates(
-      details.localPosition,
-      imageOrigin,
-      scale,
-    );
-    final effectiveStroke = widget.strokeWidth / scale.clamp(0.25, 1.5);
+    final effectiveStroke =
+        widget.strokeWidth / viewport.scale.clamp(0.25, 1.5);
 
     setState(() {
       _activeDraft = AnnotationItem(
@@ -236,29 +173,19 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
 
   void _handlePanUpdate(
     DragUpdateDetails details,
-    Offset imageOrigin,
-    double scale,
-    BoxConstraints constraints,
+    CanvasViewportTransform viewport,
   ) {
     if (widget.isCropping) {
       final start = _cropStartPoint;
       if (start == null) return;
-      final current = _toImageCoordinates(
-        details.localPosition,
-        imageOrigin,
-        scale,
-      );
+      final current = viewport.toImageCoordinates(details.localPosition);
       widget.onCropRectChanged?.call(Rect.fromPoints(start, current));
       return;
     }
 
     if (widget.selectedTool == AnnotationTool.select) {
       if (_draggingAnnotationOriginal != null && _dragStartImagePoint != null) {
-        final current = _toImageCoordinates(
-          details.localPosition,
-          imageOrigin,
-          scale,
-        );
+        final current = viewport.toImageCoordinates(details.localPosition);
         final delta = current - _dragStartImagePoint!;
         setState(() {
           _draggingAnnotationPreview = _draggingAnnotationOriginal!.translated(
@@ -267,11 +194,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
         });
       } else if (_isPanningCanvas) {
         setState(() {
-          _panOffset = _clampPan(
-            _panOffset + details.delta,
-            constraints,
-            scale,
-          );
+          _panOffset = viewport.clampPan(_panOffset + details.delta);
         });
       }
       return;
@@ -280,7 +203,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     final draft = _activeDraft;
     if (draft == null) return;
 
-    final pt = _toImageCoordinates(details.localPosition, imageOrigin, scale);
+    final pt = viewport.toImageCoordinates(details.localPosition);
     setState(() {
       if (draft.tool == AnnotationTool.pen ||
           draft.tool == AnnotationTool.highlighter) {
@@ -323,25 +246,21 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
 
   Future<void> _handleTapUp(
     TapUpDetails details,
-    Offset imageOrigin,
-    double scale,
+    CanvasViewportTransform viewport,
   ) async {
     if (widget.isCropping) return;
 
-    final imagePt = _toImageCoordinates(
-      details.localPosition,
-      imageOrigin,
-      scale,
-    );
+    final imagePt = viewport.toImageCoordinates(details.localPosition);
 
     if (widget.selectedTool == AnnotationTool.select) {
-      final hit = _hitTestTopAnnotation(imagePt, scale);
+      final hit = _hitTestTopAnnotation(imagePt, viewport.scale);
       widget.onSelectAnnotation?.call(hit?.id);
       return;
     }
 
     if (widget.selectedTool == AnnotationTool.stepCounter) {
-      final effectiveStroke = widget.strokeWidth / scale.clamp(0.25, 1.5);
+      final effectiveStroke =
+          widget.strokeWidth / viewport.scale.clamp(0.25, 1.5);
       final count = widget.captureItem.annotations
           .where((a) => a.tool == AnnotationTool.stepCounter)
           .length;
@@ -361,42 +280,9 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
 
     if (widget.selectedTool != AnnotationTool.text) return;
 
-    final effectiveStroke = widget.strokeWidth / scale.clamp(0.25, 1.5);
-    final controller = TextEditingController();
-    final enteredText = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF222530),
-        title: const Text(
-          '텍스트 주석 추가',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 3,
-          minLines: 1,
-          decoration: const InputDecoration(
-            hintText: '이미지에 표시할 텍스트를 입력하세요',
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('추가'),
-          ),
-        ],
-      ),
-    );
-
-    // Wait for the dialog route to release its text field before disposal.
-    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+    final effectiveStroke =
+        widget.strokeWidth / viewport.scale.clamp(0.25, 1.5);
+    final enteredText = await showTextAnnotationDialog(context);
     if (!mounted) return;
     if (enteredText != null && enteredText.trim().isNotEmpty) {
       widget.onAddAnnotation(
@@ -438,9 +324,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final baseScale = _baseScaleFor(constraints);
-        final scale = baseScale * _zoom;
-        final imageOrigin = _imageOriginInViewport(constraints, scale);
+        final viewport = _viewportFor(constraints);
 
         return Stack(
           children: [
@@ -452,15 +336,13 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
                   final factor = event.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12;
                   _setZoom(
                     _zoom * factor,
-                    constraints,
+                    viewport,
                     focalViewportPoint: event.localPosition,
                   );
                 } else if (_zoom > 1.0) {
                   setState(() {
-                    _panOffset = _clampPan(
+                    _panOffset = viewport.clampPan(
                       _panOffset - event.scrollDelta,
-                      constraints,
-                      scale,
                     );
                   });
                 }
@@ -470,10 +352,9 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {},
-                  onTapUp: (d) => _handleTapUp(d, imageOrigin, scale),
-                  onPanStart: (d) => _handlePanStart(d, imageOrigin, scale),
-                  onPanUpdate: (d) =>
-                      _handlePanUpdate(d, imageOrigin, scale, constraints),
+                  onTapUp: (d) => _handleTapUp(d, viewport),
+                  onPanStart: (d) => _handlePanStart(d, viewport),
+                  onPanUpdate: (d) => _handlePanUpdate(d, viewport),
                   onPanEnd: _handlePanEnd,
                   child: ClipRect(
                     child: CustomPaint(
@@ -483,8 +364,8 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
                         activeAnnotation: _activeDraft,
                         draggingPreview: _draggingAnnotationPreview,
                         selectedAnnotationId: widget.selectedAnnotationId,
-                        imageOrigin: imageOrigin,
-                        scale: scale,
+                        imageOrigin: viewport.imageOrigin,
+                        scale: viewport.scale,
                         isCropping: widget.isCropping,
                         cropRect: widget.cropRect,
                       ),
@@ -499,8 +380,8 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
                 bottom: 16,
                 child: CanvasZoomControls(
                   zoom: _zoom,
-                  minZoom: _minZoom,
-                  maxZoom: _maxZoom,
+                  minZoom: CanvasViewportTransform.minZoom,
+                  maxZoom: CanvasViewportTransform.maxZoom,
                   showDeleteSelected:
                       widget.selectedTool == AnnotationTool.select &&
                       widget.selectedAnnotationId != null,
@@ -509,9 +390,9 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
                       : () => widget.onDeleteAnnotation?.call(
                           widget.selectedAnnotationId!,
                         ),
-                  onZoomOut: () => _setZoom(_zoom / 1.25, constraints),
+                  onZoomOut: () => _setZoom(_zoom / 1.25, viewport),
                   onResetZoom: _resetZoom,
-                  onZoomIn: () => _setZoom(_zoom * 1.25, constraints),
+                  onZoomIn: () => _setZoom(_zoom * 1.25, viewport),
                 ),
               ),
             if (widget.isCropping)

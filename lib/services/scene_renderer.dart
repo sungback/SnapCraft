@@ -177,7 +177,7 @@ class SceneRenderer {
     if (text == null || text.trim().isEmpty || item.points.isEmpty) return;
 
     final position = item.points.first;
-    final fontSize = (item.strokeWidth * 4.5).clamp(16.0, 56.0);
+    final fontSize = item.textFontSize;
 
     final textSpan = TextSpan(
       text: text,
@@ -220,7 +220,7 @@ class SceneRenderer {
     if (item.points.isEmpty) return;
     final center = item.points.first;
     final text = item.text ?? '1';
-    final radius = (item.strokeWidth * 3.6).clamp(14.0, 36.0);
+    final radius = item.stepCounterRadius;
 
     // 1. 외곽 그림자
     canvas.drawCircle(

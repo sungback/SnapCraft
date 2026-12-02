@@ -5,6 +5,7 @@ import 'package:screen_capturer/screen_capturer.dart';
 import '../services/hotkey_service.dart';
 import '../services/startup_service.dart';
 import '../services/tray_service.dart';
+import '../theme/app_colors.dart';
 
 class ShortcutSettingsDialog extends StatefulWidget {
   final VoidCallback onShortcutsUpdated;
@@ -68,10 +69,10 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: const Color(0xFF1E212B),
+      backgroundColor: AppColors.dialogSurface,
       title: const Row(
         children: [
-          Icon(Icons.keyboard_rounded, size: 22, color: Color(0xFF60A5FA)),
+          Icon(Icons.keyboard_rounded, size: 22, color: AppColors.accent),
           SizedBox(width: 10),
           Text(
             '단축키 및 시스템 설정',
@@ -111,112 +112,34 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
               icon: Icons.web_asset_rounded,
             ),
             const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF252834),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF323646)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.vertical_align_bottom_rounded,
-                    size: 20,
-                    color: Colors.white70,
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '창 닫기 시 시스템 트레이로 숨기기',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          '닫기(X) 버튼 클릭 시 앱이 종료되지 않고 메뉴바에 상주합니다.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Colors.white54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: TrayService.instance.closeToTray,
-                    activeThumbColor: const Color(0xFF60A5FA),
-                    onChanged: (val) async {
-                      await TrayService.instance.setCloseToTray(val);
-                      setState(() {});
-                    },
-                  ),
-                ],
-              ),
+            _SettingsToggleCard(
+              icon: Icons.vertical_align_bottom_rounded,
+              title: '창 닫기 시 시스템 트레이로 숨기기',
+              subtitle: '닫기(X) 버튼 클릭 시 앱이 종료되지 않고 메뉴바에 상주합니다.',
+              value: TrayService.instance.closeToTray,
+              onChanged: (val) async {
+                await TrayService.instance.setCloseToTray(val);
+                setState(() {});
+              },
             ),
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF252834),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF323646)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.power_settings_new_rounded,
-                    size: 20,
-                    color: Colors.white70,
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'OS 로그인 시 자동 실행',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          '컴퓨터 시작 시 트레이로 조용히 실행됩니다.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Colors.white54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: StartupService.instance.isEnabled,
-                    activeThumbColor: const Color(0xFF60A5FA),
-                    onChanged: (val) async {
-                      try {
-                        await StartupService.instance.setEnabled(val);
-                        if (mounted) {
-                          setState(() => _errorMessage = null);
-                        }
-                      } catch (e) {
-                        if (mounted) {
-                          setState(() => _errorMessage = '$e');
-                        }
-                      }
-                    },
-                  ),
-                ],
-              ),
+            _SettingsToggleCard(
+              icon: Icons.power_settings_new_rounded,
+              title: 'OS 로그인 시 자동 실행',
+              subtitle: '컴퓨터 시작 시 트레이로 조용히 실행됩니다.',
+              value: StartupService.instance.isEnabled,
+              onChanged: (val) async {
+                try {
+                  await StartupService.instance.setEnabled(val);
+                  if (mounted) {
+                    setState(() => _errorMessage = null);
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    setState(() => _errorMessage = '$e');
+                  }
+                }
+              },
             ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
@@ -361,6 +284,65 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
               minimumSize: Size.zero,
             ),
             child: const Text('변경', style: TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsToggleCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _SettingsToggleCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderStrong),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: Colors.white70),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 11.5, color: Colors.white54),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            activeThumbColor: AppColors.accent,
+            onChanged: onChanged,
           ),
         ],
       ),

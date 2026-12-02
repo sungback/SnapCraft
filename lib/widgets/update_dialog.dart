@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/update_service.dart';
+import '../theme/app_colors.dart';
 
 class UpdateDialog extends StatefulWidget {
   final ReleaseInfo? initialReleaseInfo;
@@ -97,10 +98,10 @@ class _UpdateDialogState extends State<UpdateDialog> {
     final hasUpdate = info?.hasUpdate ?? false;
 
     return Dialog(
-      backgroundColor: const Color(0xFF1E212B),
+      backgroundColor: AppColors.dialogSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFF323646)),
+        side: const BorderSide(color: AppColors.borderStrong),
       ),
       child: SizedBox(
         width: 520,
@@ -116,8 +117,8 @@ class _UpdateDialogState extends State<UpdateDialog> {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: hasUpdate
-                          ? const Color(0xFF10B981).withValues(alpha: 0.16)
-                          : const Color(0xFF3B82F6).withValues(alpha: 0.16),
+                          ? AppColors.success.withValues(alpha: 0.16)
+                          : AppColors.primary.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
@@ -125,8 +126,8 @@ class _UpdateDialogState extends State<UpdateDialog> {
                           ? Icons.system_update_alt_rounded
                           : Icons.verified_rounded,
                       color: hasUpdate
-                          ? const Color(0xFF34D399)
-                          : const Color(0xFF60A5FA),
+                          ? AppColors.successLight
+                          : AppColors.accent,
                       size: 24,
                     ),
                   ),
@@ -207,7 +208,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   constraints: const BoxConstraints(maxHeight: 180),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF14161C),
+                    color: AppColors.background,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: const Color(0xFF2B2F3C)),
                   ),
@@ -248,9 +249,9 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   child: LinearProgressIndicator(
                     value: _progress,
                     minHeight: 8,
-                    backgroundColor: const Color(0xFF14161C),
+                    backgroundColor: AppColors.background,
                     valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFF10B981),
+                      AppColors.success,
                     ),
                   ),
                 ),
@@ -259,7 +260,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   _statusText,
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: Color(0xFF6EE7B7),
+                    color: AppColors.successText,
                   ),
                 ),
               ],
@@ -327,7 +328,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                               ),
                             ),
                             style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF10B981),
+                              backgroundColor: AppColors.success,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
