@@ -170,12 +170,27 @@ void main() {
     writes.clear();
   }
 
-  Future<void> finish(WidgetTester tester, {VoidCallback? action}) async {
+  Future<void> finish(
+    WidgetTester tester, {
+    VoidCallback? action,
+    Finder? until,
+  }) async {
     // Start image/IO work in the real async zone, like the desktop event loop.
     await tester.runAsync(() async {
       action?.call();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (until == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
     });
+    if (until != null) {
+      for (var i = 0; i < 100; i++) {
+        await tester.pump();
+        if (until.evaluate().isNotEmpty) break;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+      }
+    }
     await tester.pumpAndSettle();
   }
 
@@ -197,6 +212,7 @@ void main() {
       await finish(
         tester,
         action: () => canvas(tester).onAddAnnotation(mask('first', 2)),
+        until: find.text('보안 가림이 반영된 이미지를 클립보드에 자동 복사했습니다.'),
       );
 
       expect(writes, hasLength(1));
@@ -264,6 +280,7 @@ void main() {
     await finish(
       tester,
       action: () => canvas(tester).onAddAnnotation(mask('first', 2)),
+      until: find.text('보안 가림 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.'),
     );
     expect(
       find.text('보안 가림 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.'),
