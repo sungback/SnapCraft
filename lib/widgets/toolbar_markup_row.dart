@@ -10,6 +10,7 @@ class ToolbarMarkupRow extends StatelessWidget {
   final List<Color> paletteColors;
   final bool canUndo;
   final bool canRedo;
+  final bool? canClear;
   final bool isCropping;
   final bool hasSelectedAnnotation;
   final ValueChanged<AnnotationTool> onSelectTool;
@@ -30,6 +31,7 @@ class ToolbarMarkupRow extends StatelessWidget {
     required this.paletteColors,
     required this.canUndo,
     required this.canRedo,
+    this.canClear,
     required this.isCropping,
     required this.hasSelectedAnnotation,
     required this.onSelectTool,
@@ -130,7 +132,9 @@ class ToolbarMarkupRow extends StatelessWidget {
               icon: const Icon(Icons.backspace_outlined, size: 18),
             ),
           IconButton(
-            onPressed: hasActiveCapture && canUndo ? onClearAnnotations : null,
+            onPressed: hasActiveCapture && (canClear ?? canUndo)
+                ? onClearAnnotations
+                : null,
             tooltip: '마크업 모두 지우기',
             icon: const Icon(Icons.delete_sweep_outlined, size: 20),
           ),

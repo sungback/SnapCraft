@@ -5,8 +5,21 @@ import 'package:screen_capturer/screen_capturer.dart';
 
 import 'annotation.dart';
 
+/// 마크업 편집 이력의 단일 스냅샷 항목
+class AnnotationHistoryEntry {
+  final List<AnnotationItem> annotations;
+  final String actionLabel;
+
+  AnnotationHistoryEntry({
+    required List<AnnotationItem> annotations,
+    required this.actionLabel,
+  }) : annotations = List<AnnotationItem>.unmodifiable(annotations);
+}
+
 /// 캡쳐된 단일 스크린샷 항목과 마크업 편집 히스토리 모델
 class CaptureItem {
+  static const int maxUndoSteps = 100;
+
   final String id;
   final String filePath;
   final Uint8List originalBytes;
@@ -23,7 +36,8 @@ class CaptureItem {
   }
 
   final List<AnnotationItem> annotations;
-  final List<AnnotationItem> redoStack;
+  final List<AnnotationHistoryEntry> undoStack;
+  final List<AnnotationHistoryEntry> redoStack;
 
   CaptureItem({
     required this.id,
@@ -33,9 +47,14 @@ class CaptureItem {
     required this.capturedAt,
     required this.mode,
     List<AnnotationItem>? annotations,
-    List<AnnotationItem>? redoStack,
+    List<AnnotationHistoryEntry>? undoStack,
+    List<AnnotationHistoryEntry>? redoStack,
   }) : annotations = annotations ?? [],
+       undoStack = undoStack ?? [],
        redoStack = redoStack ?? [];
+
+  bool get canUndo => undoStack.isNotEmpty;
+  bool get canRedo => redoStack.isNotEmpty;
 
   int get width => decodedImage.width;
   int get height => decodedImage.height;

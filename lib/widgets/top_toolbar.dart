@@ -13,6 +13,7 @@ class TopToolbar extends StatelessWidget {
   final double strokeWidth;
   final bool canUndo;
   final bool canRedo;
+  final bool? canClear;
   final ValueChanged<CaptureMode> onTriggerCapture;
   final ValueChanged<AnnotationTool> onSelectTool;
   final ValueChanged<Color> onSelectColor;
@@ -51,6 +52,7 @@ class TopToolbar extends StatelessWidget {
     required this.strokeWidth,
     required this.canUndo,
     required this.canRedo,
+    this.canClear,
     required this.onTriggerCapture,
     required this.onSelectTool,
     required this.onSelectColor,
@@ -134,6 +136,7 @@ class TopToolbar extends StatelessWidget {
             paletteColors: paletteColors,
             canUndo: canUndo,
             canRedo: canRedo,
+            canClear: canClear,
             isCropping: isCropping,
             hasSelectedAnnotation: hasSelectedAnnotation,
             onSelectTool: onSelectTool,

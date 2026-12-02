@@ -302,11 +302,31 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
+  void _pushUndoSnapshot(CaptureItem item, String actionLabel) {
+    item.undoStack.add(
+      AnnotationHistoryEntry(
+        annotations: item.annotations,
+        actionLabel: actionLabel,
+      ),
+    );
+    if (item.undoStack.length > CaptureItem.maxUndoSteps) {
+      item.undoStack.removeAt(0);
+    }
+    item.redoStack.clear();
+  }
+
+  void _syncSelection(CaptureItem item) {
+    if (_selectedAnnotationId != null &&
+        !item.annotations.any((a) => a.id == _selectedAnnotationId)) {
+      _selectedAnnotationId = null;
+    }
+  }
+
   void addAnnotation(AnnotationItem annotation) {
     final current = _selectedItem;
     if (current == null) return;
+    _pushUndoSnapshot(current, '${annotation.tool.label} 추가');
     current.annotations.add(annotation);
-    current.redoStack.clear();
     _selectedAnnotationId = annotation.id;
     _statusMessage = '${annotation.tool.label} 주석이 추가되었습니다.';
     _notify();
@@ -321,8 +341,8 @@ class WorkspaceController extends ChangeNotifier {
     if (current == null) return;
     final idx = current.annotations.indexWhere((a) => a.id == updated.id);
     if (idx == -1) return;
+    _pushUndoSnapshot(current, '${updated.tool.label} 이동');
     current.annotations[idx] = updated;
-    current.redoStack.clear();
     _selectedAnnotationId = updated.id;
     _statusMessage = '${updated.tool.label} 주석을 이동했습니다.';
     _notify();
@@ -335,8 +355,8 @@ class WorkspaceController extends ChangeNotifier {
     final idx = current.annotations.indexWhere((a) => a.id == targetId);
     if (idx == -1) return;
     _clipboardRequest++;
+    _pushUndoSnapshot(current, '${current.annotations[idx].tool.label} 삭제');
     final removed = current.annotations.removeAt(idx);
-    current.redoStack.clear();
     if (_selectedAnnotationId == targetId) {
       _selectedAnnotationId = null;
     }
@@ -346,25 +366,39 @@ class WorkspaceController extends ChangeNotifier {
 
   void undo() {
     final current = _selectedItem;
-    if (current == null || current.annotations.isEmpty) return;
+    if (current == null || !current.canUndo) return;
     _clipboardRequest++;
-    final last = current.annotations.removeLast();
-    current.redoStack.add(last);
-    if (_selectedAnnotationId == last.id) {
-      _selectedAnnotationId = null;
-    }
-    _statusMessage = '실행 취소됨 (${last.tool.label})';
+    final previous = current.undoStack.removeLast();
+    current.redoStack.add(
+      AnnotationHistoryEntry(
+        annotations: current.annotations,
+        actionLabel: previous.actionLabel,
+      ),
+    );
+    current.annotations
+      ..clear()
+      ..addAll(previous.annotations);
+    _syncSelection(current);
+    _statusMessage = '실행 취소됨 (${previous.actionLabel})';
     _notify();
   }
 
   void redo() {
     final current = _selectedItem;
-    if (current == null || current.redoStack.isEmpty) return;
+    if (current == null || !current.canRedo) return;
     _clipboardRequest++;
-    final restored = current.redoStack.removeLast();
-    current.annotations.add(restored);
-    _selectedAnnotationId = null;
-    _statusMessage = '다시 실행됨 (${restored.tool.label})';
+    final next = current.redoStack.removeLast();
+    current.undoStack.add(
+      AnnotationHistoryEntry(
+        annotations: current.annotations,
+        actionLabel: next.actionLabel,
+      ),
+    );
+    current.annotations
+      ..clear()
+      ..addAll(next.annotations);
+    _syncSelection(current);
+    _statusMessage = '다시 실행됨 (${next.actionLabel})';
     _notify();
   }
 
@@ -372,8 +406,8 @@ class WorkspaceController extends ChangeNotifier {
     final current = _selectedItem;
     if (current == null || current.annotations.isEmpty) return;
     _clipboardRequest++;
+    _pushUndoSnapshot(current, '마크업 전체 초기화');
     current.annotations.clear();
-    current.redoStack.clear();
     _selectedAnnotationId = null;
     _statusMessage = '모든 마크업 주석을 초기화했습니다.';
     _notify();

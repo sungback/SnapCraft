@@ -10,6 +10,9 @@ void main() {
     bool busy = false,
     String? directory,
     bool autoSaveEnabled = false,
+    bool canUndo = false,
+    bool canRedo = false,
+    bool? canClear,
     VoidCallback? onChoose,
     VoidCallback? onClear,
     VoidCallback? onToggleAutoSave,
@@ -27,8 +30,9 @@ void main() {
             selectedTool: AnnotationTool.pen,
             selectedColor: Colors.red,
             strokeWidth: 5,
-            canUndo: false,
-            canRedo: false,
+            canUndo: canUndo,
+            canRedo: canRedo,
+            canClear: canClear,
             onTriggerCapture: (_) {},
             onSelectTool: onSelectTool ?? (_) {},
             onSelectColor: (_) {},
@@ -206,5 +210,32 @@ void main() {
     );
     expect(checkedItem.checked, isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('canUndo=true, canClear=false일 때 실행 취소는 활성화되고 전체 지우기는 비활성화된다', (
+    tester,
+  ) async {
+    await pumpToolbar(
+      tester,
+      hasCapture: true,
+      canUndo: true,
+      canClear: false,
+    );
+
+    final undoButton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.undo_rounded),
+        matching: find.byType(IconButton),
+      ),
+    );
+    final clearButton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.delete_sweep_outlined),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    expect(undoButton.onPressed, isNotNull);
+    expect(clearButton.onPressed, isNull);
   });
 }
