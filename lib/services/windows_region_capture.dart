@@ -3,7 +3,8 @@ import 'package:screen_capturer/screen_capturer.dart';
 
 const _channel = MethodChannel('snap_craft/windows_capture');
 
-/// Wait for the Windows clipping UI and its clipboard result, including slow starts.
+/// Windows 기본 영역 캡처 UI(`ms-screenclip`)를 띄우고, 선택이 끝난 뒤 클립보드 이미지를 PNG 파일로 저장합니다.
+/// 피커가 느리게 뜨는 환경에서도 최대 10초(실행 감지 후 2초)까지 폴링하며 결과를 기다립니다.
 Future<void> captureWindowsRegion(String imagePath) async {
   await Clipboard.setData(const ClipboardData(text: ''));
   await _channel.invokeMethod<void>('startRegionCapture');

@@ -13,6 +13,9 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // 1. 멀티 포맷 클립보드 채널 (`snap_craft/clipboard`)
+    // PNG/TIFF 이미지 데이터와 fileURL/string 파일 경로를 동시에 기록해
+    // 메신저·GUI 앱에는 이미지가, Ghostty·Claude CLI 같은 터미널에는 경로가 붙여넣어집니다.
     let clipboardChannel = FlutterMethodChannel(
       name: "snap_craft/clipboard",
       binaryMessenger: flutterViewController.engine.binaryMessenger
@@ -51,6 +54,8 @@ class MainFlutterWindow: NSWindow {
       }
     }
 
+    // 2. macOS 로컬 OCR 채널 (`snap_craft/ocr`)
+    // Apple Vision 프레임워크로 이미지에서 한국어·영어 텍스트를 정확도 우선 모드로 추출합니다.
     let ocrChannel = FlutterMethodChannel(
       name: "snap_craft/ocr",
       binaryMessenger: flutterViewController.engine.binaryMessenger

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/update_service.dart';
 import '../theme/app_colors.dart';
 
+/// 현재 버전/최신 버전 변경 사항을 보여주고 인앱 자동 업데이트 다운로드·설치를 진행하는 다이얼로그
 class UpdateDialog extends StatefulWidget {
   final ReleaseInfo? initialReleaseInfo;
   final Future<ReleaseInfo?> Function()? checkForUpdateOverride;
@@ -55,6 +56,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
     });
   }
 
+  /// 업데이트를 내려받고 SHA256 검증을 거쳐 설치를 시작하며, 진행률 바 상태를 실시간 갱신합니다.
   Future<void> _startUpdate() async {
     final info = _releaseInfo;
     if (info == null || _isInstalling) return;

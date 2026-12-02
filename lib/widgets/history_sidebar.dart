@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/capture_item.dart';
 
+/// 좌측 최근 캡처 목록 사이드바: 썸네일, 캡처 모드, 해상도, 마크업 개수를 보여주고 선택/삭제를 처리합니다.
 class HistorySidebar extends StatelessWidget {
   final List<CaptureItem> items;
   final CaptureItem? selectedItem;

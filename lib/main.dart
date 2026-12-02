@@ -23,6 +23,8 @@ import 'widgets/shortcut_settings_dialog.dart';
 import 'widgets/top_toolbar.dart';
 import 'widgets/update_dialog.dart';
 
+/// 앱 진입점: 창 옵션을 초기화하고 메인 UI를 실행합니다.
+/// `--start-minimized` 인자가 있으면 창을 띄우지 않고 트레이 상주 상태로 조용히 시작합니다.
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final startMinimized = args.contains('--start-minimized');
@@ -56,6 +58,7 @@ Future<void> main(List<String> args) async {
   runApp(const SnapCraftApp());
 }
 
+/// SnapCraft 최상위 MaterialApp 루트 위젯(다크 테마 고정)
 class SnapCraftApp extends StatelessWidget {
   const SnapCraftApp({super.key});
 
@@ -80,6 +83,7 @@ class SnapCraftApp extends StatelessWidget {
   }
 }
 
+/// 메인 작업 화면: 상단 툴바, 좌측 히스토리 사이드바, 중앙 캔버스, 하단 상태바를 조율합니다.
 class SnapCraftHomeScreen extends StatefulWidget {
   const SnapCraftHomeScreen({super.key});
 
@@ -116,6 +120,8 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     super.dispose();
   }
 
+  /// 창 닫기(X) 버튼 처리:
+  /// 캡처 중이 아닐 때만 동작하며, 트레이 상주 옵션이 켜져 있으면 종료 대신 창을 숨깁니다.
   @override
   Future<void> onWindowClose() async {
     if (!_controller.isCapturing) {
@@ -127,6 +133,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     }
   }
 
+  /// 트레이나 메뉴에서 창을 다시 열 때 최소화 상태를 풀고 전면으로 포커스합니다.
   Future<void> _showAppWindow() async {
     final isMinimized = await windowManager.isMinimized();
     if (isMinimized) {
@@ -137,6 +144,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     unawaited(_updateCoordinator.checkIfCooldownElapsed());
   }
 
+  /// 앱 시작 시 임시 파일 정리 → 자동 실행/단축키/트레이 초기화 → 업데이트 확인 순으로 준비합니다.
   Future<void> _initServices() async {
     unawaited(ExportService.instance.cleanStaleFiles());
     unawaited(UpdateService.instance.cleanStaleUpdateFiles());
@@ -233,6 +241,8 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     );
   }
 
+  /// 화면 최상단 핀 고정 모드(Always-on-Top)를 켜거나 끕니다.
+  /// 켜기 전에 현재 창 크기와 위치를 기억해 두었다가, 해제할 때 원래대로 되돌립니다.
   Future<void> _togglePinMode() async {
     final current = _controller.selectedItem;
     if (current == null) return;
@@ -268,12 +278,14 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     }
   }
 
+  /// 텍스트 입력창을 편집 중일 때는 캔버스 이미지 붙여넣기(`Cmd/Ctrl+V`)를 가로채지 않습니다.
   void _handlePasteShortcut() {
     final focusWidget = FocusManager.instance.primaryFocus?.context?.widget;
     if (focusWidget is EditableText) return;
     unawaited(_controller.importFromClipboard());
   }
 
+  /// 텍스트 입력창 편집 중이거나 자르기 모드일 때는 `Delete/Backspace`로 주석을 지우지 않습니다.
   void _handleDeleteKey() {
     final focusWidget = FocusManager.instance.primaryFocus?.context?.widget;
     if (focusWidget is EditableText) return;

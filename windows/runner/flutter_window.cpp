@@ -15,6 +15,7 @@
 
 namespace {
 
+// UTF-8 문자열(Flutter 채널 인자)을 Win32 API용 UTF-16 와이드 문자열로 변환합니다.
 std::wstring Utf8ToWide(const std::string& utf8) {
   if (utf8.empty()) return std::wstring();
   int size_needed = MultiByteToWideChar(
@@ -50,6 +51,8 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
 
+  // 1. Windows 화면 캡처 채널 (`snap_craft/windows_capture`)
+  // 영역 캡처(`ms-screenclip://`) 상태 폴링과 네이티브 Win32 창 선택 캡처를 처리합니다.
   capture_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(),
@@ -124,6 +127,8 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
+  // 2. 멀티 포맷 클립보드 채널 (`snap_craft/clipboard`)
+  // GUI 앱용 이미지(PNG/DIB)와 터미널 에이전트용 파일 경로(HDROP/텍스트)를 함께 기록합니다.
   clipboard_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(),

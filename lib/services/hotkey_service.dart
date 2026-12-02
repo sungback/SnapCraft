@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 typedef CaptureModeCallback = void Function(CaptureMode mode);
 
+/// 앱이 백그라운드에 있을 때도 동작하는 OS 글로벌 캡처 단축키를 등록·저장·포맷하는 서비스
 class HotkeyService {
   HotkeyService._();
   static final HotkeyService instance = HotkeyService._();
@@ -49,6 +50,7 @@ class HotkeyService {
     scope: HotKeyScope.system,
   );
 
+  /// 저장된 단축키를 불러와 OS에 일괄 등록합니다. 등록 실패 시에도 앱 실행은 유지합니다.
   Future<void> initialize(CaptureModeCallback onTriggered) async {
     _onTriggered = onTriggered;
     final prefs = await SharedPreferences.getInstance();
@@ -98,6 +100,7 @@ class HotkeyService {
     }
   }
 
+  /// 특정 캡처 모드의 단축키를 변경해 저장한 뒤 전체 단축키를 다시 등록합니다.
   Future<void> updateHotKey(CaptureMode mode, HotKey newHotKey) async {
     final scopedHotKey = HotKey(
       key: newHotKey.key,
@@ -116,6 +119,7 @@ class HotkeyService {
     await _registerAll();
   }
 
+  /// 사용자 지정 단축키를 모두 지우고 기본값으로 되돌립니다.
   Future<void> resetToDefaults() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefKeyRegion);
@@ -134,6 +138,7 @@ class HotkeyService {
     return formatHotKeyObject(hotKey);
   }
 
+  /// 단축키 객체를 OS 관례(macOS: `⌘ ⇧ A`, Windows: `Ctrl + Shift + A`)에 맞는 문자열로 변환합니다.
   static String formatHotKeyObject(HotKey hotKey) {
     final isMac = Platform.isMacOS;
     final parts = <String>[];

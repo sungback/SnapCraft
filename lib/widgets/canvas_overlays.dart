@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// 캔버스 우측 하단에 떠 있는 줌(확대/축소/100% 복원) 및 선택 주석 삭제 플로팅 컨트롤 바
 class CanvasZoomControls extends StatelessWidget {
   final double zoom;
   final double minZoom;
@@ -113,6 +114,7 @@ class CanvasZoomControls extends StatelessWidget {
   }
 }
 
+/// 자르기 모드일 때 캔버스 하단에 표시되는 픽셀 크기 안내 및 취소/적용 액션 바
 class CanvasCropBar extends StatelessWidget {
   final Rect? cropRect;
   final VoidCallback? onApplyCrop;

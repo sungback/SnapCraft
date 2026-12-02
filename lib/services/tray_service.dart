@@ -10,6 +10,7 @@ import 'hotkey_service.dart';
 typedef ShowWindowCallback = Future<void> Function();
 typedef TriggerCaptureCallback = Future<void> Function(CaptureMode mode);
 
+/// macOS 메뉴바 / Windows 시스템 트레이 아이콘과 우클릭 컨텍스트 메뉴를 관리하는 서비스
 class TrayService {
   TrayService._();
   static final TrayService instance = TrayService._();
@@ -28,6 +29,8 @@ class TrayService {
   bool get isInitialized => _initialized;
   bool get closeToTray => _closeToTray;
 
+  /// 트레이 아이콘을 생성하고 컨텍스트 메뉴를 연결합니다.
+  /// 단위 테스트(`FLUTTER_TEST`)에서는 네이티브 트레이 플러그인 호출을 건너뜁니다.
   Future<void> init({
     required ShowWindowCallback onShowWindow,
     required TriggerCaptureCallback onTriggerCapture,
@@ -81,6 +84,7 @@ class TrayService {
     }
   }
 
+  /// 창 닫기(X) 시 종료 대신 트레이로 숨길지 여부를 저장합니다.
   Future<void> setCloseToTray(bool value) async {
     _closeToTray = value;
     try {
@@ -107,6 +111,8 @@ class TrayService {
     };
   }
 
+  /// 현재 `HotkeyService`의 단축키 라벨을 반영해 트레이 메뉴를 새로 구성합니다.
+  /// 기존 네이티브 `Menu`/`MenuItem` 객체는 교체 후 즉시 `dispose()`해 메모리 누수를 막습니다.
   Future<void> updateContextMenu() async {
     final trayIcon = _trayIcon;
     if (trayIcon == null) return;

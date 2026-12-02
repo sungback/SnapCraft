@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:path_provider/path_provider.dart';
 
-/// Capture originals and exported clipboard files have independent lifetimes.
+/// 캡처 원본 임시 파일(`snap_craft_captures`)과 클립보드 내보내기 파일(`snap_craft_clipboard`)의
+/// 디렉터리 생성, 이미지 디코딩, 7일 지난 오래된 파일 정리를 담당합니다.
 class CaptureFiles {
   static final RegExp _staleFilePattern = RegExp(
     r'^(snap(_(import|paste|crop))?|clipboard|agent)_\d+\.png$',
@@ -28,6 +29,7 @@ class CaptureFiles {
     return dir;
   }
 
+  /// 바이트 배열을 Flutter `ui.Image`로 디코딩하고, 코덱 리소스를 즉시 해제합니다.
   static Future<ui.Image> decodeImage(Uint8List bytes) async {
     final codec = await ui.instantiateImageCodec(bytes);
     try {
@@ -38,6 +40,7 @@ class CaptureFiles {
     }
   }
 
+  /// 캡처 창이나 히스토리에서 제거된 원본 임시 파일을 삭제합니다.
   static Future<void> deleteOriginal(String path) async {
     try {
       final file = File(path);
@@ -47,6 +50,7 @@ class CaptureFiles {
     }
   }
 
+  /// 7일이 지난 임시 PNG 파일을 정리합니다. 현재 클립보드에 걸려 있는 파일(`clipboardPath`)은 보호합니다.
   static Future<void> cleanStale({String? clipboardPath}) async {
     final temp = await getTemporaryDirectory();
     final cutoff = DateTime.now().subtract(const Duration(days: 7));

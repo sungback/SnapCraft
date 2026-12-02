@@ -9,6 +9,7 @@ import 'canvas_painter.dart';
 import 'canvas_viewport.dart';
 import 'text_annotation_dialog.dart';
 
+/// 캡처 이미지와 마크업을 화면에 표시하고, 그리기·선택·이동·자르기·줌/팬 제스처를 처리하는 캔버스 위젯
 class AnnotationCanvas extends StatefulWidget {
   final CaptureItem captureItem;
   final AnnotationTool selectedTool;
@@ -107,6 +108,8 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     });
   }
 
+  /// 드래그 중인 주석의 `id`와 일치하는 항목을 우선 찾아 선택을 우선시합니다.
+  /// 겹쳐 있는 주석 중 가장 위에 그려진(리스트 뒤쪽) 항목부터 hitTest 합니다.
   AnnotationItem? _hitTestTopAnnotation(Offset imagePoint, double scale) {
     final tolerance = 14.0 / scale.clamp(0.3, 2.0);
     final list = widget.captureItem.annotations;
@@ -118,6 +121,8 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     return null;
   }
 
+  /// 드래그 시작 처리:
+  /// 자르기 모드 → 선택 도구(주석 이동 또는 캔버스 팬) → 자유곡선/도형 그리기 순으로 분기합니다.
   void _handlePanStart(
     DragStartDetails details,
     CanvasViewportTransform viewport,
@@ -171,6 +176,8 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     });
   }
 
+  /// 드래그 진행 처리:
+  /// 펜/형광펜은 모든 경유점을 누적하고, 사각형·화살표·보안 가림은 시작점과 현재 끝점만 유지합니다.
   void _handlePanUpdate(
     DragUpdateDetails details,
     CanvasViewportTransform viewport,
@@ -214,6 +221,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     });
   }
 
+  /// 드래그 종료 시 임시 초안(`_activeDraft`)이나 이동 미리보기를 확정해 상위 컨트롤러로 전달합니다.
   void _handlePanEnd(DragEndDetails details) {
     if (widget.isCropping) {
       _cropStartPoint = null;
@@ -244,6 +252,8 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     }
   }
 
+  /// 단순 클릭(탭) 처리:
+  /// 선택 도구는 해당 위치 주석을 선택하고, 번호/텍스트 도구는 클릭 위치에 스탬프나 입력창을 띄웁니다.
   Future<void> _handleTapUp(
     TapUpDetails details,
     CanvasViewportTransform viewport,

@@ -11,6 +11,7 @@ import 'capture_files.dart';
 import 'export_service.dart';
 import 'windows_region_capture.dart';
 
+/// 화면 캡처 실행, 외부 이미지 열기, 클립보드 바이트 불러오기를 담당하는 서비스
 class CaptureService {
   CaptureService._();
   static final CaptureService instance = CaptureService._();
@@ -47,6 +48,7 @@ class CaptureService {
 
     final decodedImage = await CaptureFiles.decodeImage(bytes);
 
+    // PNG로 다시 인코딩해 메타데이터·포맷 차이를 없애고 디스크 임시 파일에도 동일하게 저장
     var imageDisposed = false;
     try {
       final pngData = await decodedImage.toByteData(
@@ -85,6 +87,7 @@ class CaptureService {
     CaptureMode mode, {
     bool hideAppWindow = true,
   }) async {
+    // 실행 중인 다른 캡처가 있으면 중복 실행을 막음
     if (_isCapturing) return null;
     _isCapturing = true;
 

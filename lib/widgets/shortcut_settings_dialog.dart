@@ -7,6 +7,7 @@ import '../services/startup_service.dart';
 import '../services/tray_service.dart';
 import '../theme/app_colors.dart';
 
+/// 글로벌 캡처 단축키 변경/기본값 복원 및 시스템 트레이 숨김·OS 자동 실행 옵션을 설정하는 다이얼로그
 class ShortcutSettingsDialog extends StatefulWidget {
   final VoidCallback onShortcutsUpdated;
 
@@ -291,6 +292,7 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
   }
 }
 
+/// 설정 다이얼로그 내부에서 반복 사용되는 아이콘 + 제목/부제목 + 스위치 토글 카드
 class _SettingsToggleCard extends StatelessWidget {
   final IconData icon;
   final String title;

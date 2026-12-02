@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/annotation.dart';
 import '../theme/app_colors.dart';
 
+/// 상단 툴바 2행: 마크업 도구 선택, 자르기 토글, 8색 팔레트, 선 굵기(세밀/보통/굵게), Undo/Redo/삭제/전체 지우기
 class ToolbarMarkupRow extends StatelessWidget {
   final bool hasActiveCapture;
   final AnnotationTool selectedTool;

@@ -2,6 +2,9 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.35
+- 앱 진입점, 컨트롤러, 모델, 서비스, 위젯 및 macOS/Windows 네이티브 핵심 소스 코드 전반에 이해하기 쉬운 한국어 주석 보강
+
 ## v1.0.34
 - 마크업 스텝 카운터·텍스트 치수 계산을 `AnnotationItem` 단일 소스로 통합하고, `CaptureFiles.cleanStale`의 임시 파일 정리 패턴 보강 및 중복 정리 로직 제거
 - `main.dart`에서 업데이트 스케줄러(`UpdateCoordinator`), 핀 고정 뷰(`PinnedCaptureView`), 하단 상태바(`BottomStatusBar`)를 분리하고 `CaptureItem`에 히스토리 스냅샷 메서드를 캡슐화

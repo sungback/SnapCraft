@@ -1,4 +1,5 @@
-/// Installer helpers use process arguments rather than interpolating paths into code.
+/// macOS(`.sh`) 및 Windows(`.ps1`) 자동 업데이트 교체 스크립트 템플릿.
+/// 경로 인젝션을 막기 위해 파일 경로는 코드 문자열에 섞지 않고 프로세스 인자로 전달합니다.
 class UpdateScripts {
   static const macOS = r'''#!/bin/sh
 set -u

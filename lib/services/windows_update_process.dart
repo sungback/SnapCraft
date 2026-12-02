@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-/// Wait until the installer has actually started before allowing the app to exit.
+/// Windows PowerShell 업데이트 설치기를 실행하고, `installer.ready` 신호 파일이 생성될 때까지 기다린 뒤 앱 종료를 허용합니다.
 Future<void> startWindowsUpdateProcess({
   required List<String> arguments,
   required Directory updateDir,

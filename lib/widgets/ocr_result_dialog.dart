@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// 로컬 OCR로 추출한 텍스트를 확인·수정한 뒤 클립보드로 다시 복사할 수 있는 다이얼로그
 class OcrResultDialog extends StatefulWidget {
   final String initialText;
 

@@ -11,6 +11,7 @@ import 'scene_renderer.dart';
 import '../models/annotation.dart';
 import '../models/capture_item.dart';
 
+/// 마크업이 반영된 이미지 렌더링, 자르기, 클립보드 복사, 에이전트용 프롬프트 복사, PNG 파일 저장을 담당합니다.
 class ExportService {
   ExportService._();
   static final ExportService instance = ExportService._();
@@ -135,6 +136,7 @@ class ExportService {
     }
   }
 
+  /// 앱 시작 시 현재 클립보드에 참조 중인 파일만 남기고 오래된 임시 파일을 정리합니다.
   Future<void> cleanStaleFiles() async {
     try {
       String? clipboardPath;

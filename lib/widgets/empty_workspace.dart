@@ -3,6 +3,7 @@ import 'package:screen_capturer/screen_capturer.dart';
 
 import '../services/hotkey_service.dart';
 
+/// 캡처 항목이 하나도 없을 때 중앙에 표시되는 시작 안내 화면(캡처 버튼 및 글로벌 단축키 안내)
 class EmptyWorkspaceView extends StatelessWidget {
   final ValueChanged<CaptureMode> onTriggerCapture;
 

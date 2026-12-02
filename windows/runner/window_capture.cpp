@@ -15,6 +15,7 @@
 
 namespace {
 
+// Windows 10/11의 투명 그림자(약 7px) 여백을 제외한 실제 창 영역을 구합니다.
 bool GetVisibleWindowBounds(HWND hwnd, RECT* out_rect) {
   if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS,
                                       out_rect, sizeof(RECT)))) {
@@ -31,6 +32,7 @@ struct EnumSearchContext {
   HWND found_hwnd;
 };
 
+// 커서 아래에서 캡처 대상이 될 최상위 창을 찾습니다(바탕화면·작업표시줄·자기 자신 제외).
 BOOL CALLBACK EnumWindowsAtPointProc(HWND hwnd, LPARAM lparam) {
   auto* ctx = reinterpret_cast<EnumSearchContext*>(lparam);
   if (hwnd == ctx->ignore_app || hwnd == ctx->ignore_overlay ||
@@ -270,6 +272,7 @@ HWND SelectWindowInteractively(HWND app_hwnd) {
   return g_picker_state.selected_hwnd;
 }
 
+// 선택한 창을 임시 최상단(TOPMOST)으로 올려 다른 창에 가려진 부분 없이 캡처한 뒤 PNG로 저장합니다.
 bool CaptureSelectedWindowToPng(HWND target_hwnd,
                                 const std::wstring& output_path) {
   if (target_hwnd == nullptr || !IsWindow(target_hwnd)) {

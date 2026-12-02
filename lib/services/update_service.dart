@@ -10,6 +10,7 @@ import 'update_release_parser.dart';
 
 export 'update_release_parser.dart' show ReleaseInfo;
 
+/// GitHub Releases를 조회해 새 버전을 확인하고, 체크섬 검증 후 플랫폼별 자동 업데이트 설치를 진행합니다.
 class UpdateService {
   UpdateService._();
   static final UpdateService instance = UpdateService._();
@@ -145,6 +146,7 @@ class UpdateService {
     }
   }
 
+  /// 앱 시작 시 이전 업데이트 과정에서 남아 있는 임시 설치 폴더(`install_*`)를 정리합니다.
   Future<void> cleanStaleUpdateFiles({
     @visibleForTesting Directory? tempDirOverride,
   }) async {
@@ -172,6 +174,7 @@ class UpdateService {
   }
 
   /// 최신 릴리즈 에셋을 다운로드하고 자동으로 기존 앱을 교체한 뒤 재시작합니다.
+  /// 릴리즈 패키지를 내려받고 SHA256 무결성을 검증한 뒤, OS별 설치기에 교체를 위임합니다.
   Future<void> downloadAndInstallUpdate(
     ReleaseInfo release, {
     required void Function(double progress, String status) onProgress,
@@ -247,6 +250,7 @@ class UpdateService {
     }
   }
 
+  /// 스트리밍 다운로드 후 0바이트·헤더 크기 불일치·에셋 크기 불일치를 검사해 불완전한 파일을 차단합니다.
   Future<void> _downloadFile(
     String url,
     String savePath, {

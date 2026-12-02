@@ -29,6 +29,7 @@ class CaptureItem {
   bool copiedToClipboard = false;
   bool _disposed = false;
 
+  /// 디코딩된 네이티브 이미지(`ui.Image`)를 해제합니다. 여러 번 호출해도 안전하도록 중복 해제를 막습니다.
   void dispose() {
     if (_disposed) return;
     _disposed = true;

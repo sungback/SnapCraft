@@ -69,7 +69,7 @@ class AnnotationItem {
     );
   }
 
-  /// 모든 좌표를 지정된 오프셋만큼 이동한 복사본을 반환합니다.
+  /// 모든 좌표를 지정된 오프셋만큼 이동한 복사본을 반환합니다(선택 도구로 주석 드래그 이동 시 사용).
   AnnotationItem translated(Offset delta) {
     return copyWith(
       points: points.map((pt) => pt + delta).toList(growable: false),
@@ -177,6 +177,7 @@ class AnnotationItem {
     }
   }
 
+  /// 점 `p`에서 선분 `a`~`b`까지의 최단 거리를 구합니다(화살표·펜·형광펜 히트 테스트용).
   static double _distanceToSegment(Offset p, Offset a, Offset b) {
     final ab = b - a;
     final lenSq = ab.dx * ab.dx + ab.dy * ab.dy;

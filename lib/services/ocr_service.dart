@@ -53,7 +53,7 @@ try {
 ''';
   }
 
-  /// 지정된 이미지 파일에서 텍스트를 추출합니다.
+  /// macOS/Windows 네이티브 OCR을 호출해 지정한 이미지 파일에서 텍스트를 추출합니다.
   Future<String?> extractTextFromPath(String filePath) async {
     if (Platform.isMacOS) {
       try {
@@ -96,7 +96,8 @@ try {
     return (result.stdout ?? '').toString().trim();
   }
 
-  /// CaptureItem(현재 편집된 주석 포함)에서 텍스트를 추출합니다.
+  /// `CaptureItem`(현재 편집된 마크업 포함)에서 텍스트를 추출합니다.
+  /// 주석이 그려져 있으면 주석을 합친 임시 PNG를 만들어 분석한 뒤 `finally`에서 삭제합니다.
   Future<String?> recognizeText(CaptureItem item) async {
     String imagePathToUse = item.filePath;
     File? tempAnnotatedFile;

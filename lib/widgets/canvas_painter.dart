@@ -4,6 +4,7 @@ import '../models/annotation.dart';
 import '../models/capture_item.dart';
 import '../services/scene_renderer.dart';
 
+/// 캡처 이미지, 마크업 초안/드래그 미리보기, 선택 박스, 자르기 영역을 그리는 `CustomPainter`
 class CaptureCanvasPainter extends CustomPainter {
   final CaptureItem captureItem;
   final AnnotationItem? activeAnnotation;
@@ -34,6 +35,7 @@ class CaptureCanvasPainter extends CustomPainter {
       captureItem.height * scale,
     );
 
+    // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
     canvas.drawRect(
       scaledRect.shift(const Offset(0, 8)),
       Paint()
@@ -41,6 +43,7 @@ class CaptureCanvasPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
     );
 
+    // 2. 원본 이미지 픽셀 좌표계로 변환한 뒤 이미지 + 모든 마크업을 공용 렌더러로 그립니다.
     canvas.save();
     canvas.translate(imageOrigin.dx, imageOrigin.dy);
     canvas.scale(scale, scale);
@@ -58,16 +61,19 @@ class CaptureCanvasPainter extends CustomPainter {
       activeAnnotation: activeAnnotation,
     );
 
+    // 3. 선택된 주석 주변에 파란색 테두리와 네 모서리 핸들을 그립니다.
     if (!isCropping && selectedAnnotationId != null) {
       _paintSelectionBox(canvas, renderedAnnotations);
     }
 
+    // 4. 자르기 영역 바깥을 어둡게 가리고 흰색 ㄱ자 모서리 가이드를 그립니다.
     if (isCropping && cropRect != null && !cropRect!.isEmpty) {
       _paintCropOverlay(canvas);
     }
 
     canvas.restore();
 
+    // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
     canvas.drawRect(
       scaledRect,
       Paint()
@@ -95,6 +101,7 @@ class CaptureCanvasPainter extends CustomPainter {
       ..color = const Color(0xFF3B82F6)
       ..strokeWidth = 2.0 / scale
       ..style = PaintingStyle.stroke;
+    // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
     canvas.drawRect(bounds, selectPaint);
 
     final handleSize = 6.0 / scale;
@@ -112,8 +119,10 @@ class CaptureCanvasPainter extends CustomPainter {
         width: handleSize,
         height: handleSize,
       );
-      canvas.drawRect(handleRect, handlePaint);
-      canvas.drawRect(handleRect, selectPaint);
+      // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
+    canvas.drawRect(handleRect, handlePaint);
+      // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
+    canvas.drawRect(handleRect, selectPaint);
     }
   }
 
@@ -141,6 +150,7 @@ class CaptureCanvasPainter extends CustomPainter {
       ..color = const Color(0xFF3B82F6)
       ..strokeWidth = 2.0 / scale
       ..style = PaintingStyle.stroke;
+    // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
     canvas.drawRect(clamped, borderPaint);
 
     final handleLength = 16.0 / scale;

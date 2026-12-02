@@ -85,6 +85,8 @@ class WorkspaceController extends ChangeNotifier {
     unawaited(CaptureFiles.deleteOriginal(item.filePath));
   }
 
+  /// 화면에서 더 이상 쓰지 않는 캡처의 이미지 메모리와 임시 원본 파일을 안전하게 정리합니다.
+  /// 현재 프레임의 `CustomPainter`가 그리기를 마친 뒤 `dispose()`해야 렌더링 중 크래시가 나지 않습니다.
   void _releaseCapture(CaptureItem item) {
     // Painters from the previous frame must finish before their image is released.
     try {
@@ -95,6 +97,8 @@ class WorkspaceController extends ChangeNotifier {
     unawaited(CaptureFiles.deleteOriginal(item.filePath));
   }
 
+  /// 히스토리 보관 개수(20개) 또는 메모리 추정치(256MB)를 넘으면 가장 오래된 항목부터 비웁니다.
+  /// 단, 현재 선택된 항목이 지워지면 가장 최신 항목으로 선택을 옮깁니다.
   bool _trimHistory() {
     int size(CaptureItem item) =>
         item.originalBytes.length + item.width * item.height * 4;
@@ -118,6 +122,8 @@ class WorkspaceController extends ChangeNotifier {
     _notify();
   }
 
+  /// 다른 캡처를 선택하면 진행 중이던 자르기와 주석 선택을 초기화하고,
+  /// 이전 항목의 대기 중이던 비동기 클립보드 복사 요청도 세대 번호(`_clipboardRequest`)를 올려 무효화합니다.
   void selectItem(CaptureItem item) {
     _clipboardRequest++;
     _isCropping = false;
@@ -180,6 +186,7 @@ class WorkspaceController extends ChangeNotifier {
     return _trimHistory();
   }
 
+  /// 화면 캡처를 실행하고, 완료되면 히스토리 추가·클립보드 자동 복사·(옵션 켜짐 시) 자동 저장까지 이어서 처리합니다.
   Future<void> triggerCapture(CaptureMode mode) async {
     if (_isCapturing) return;
     _clipboardRequest++;
@@ -242,6 +249,7 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
+  /// 사용자가 고른 외부 이미지 파일을 불러와 새 작업 항목으로 추가합니다.
   Future<void> openImageFile() async {
     if (_isCapturing) return;
     try {
@@ -280,6 +288,7 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
+  /// 클립보드에 들어 있는 이미지를 읽어와 새 작업 항목으로 붙여넣습니다.
   Future<void> importFromClipboard() async {
     if (_isCapturing) return;
     try {
@@ -372,6 +381,7 @@ class WorkspaceController extends ChangeNotifier {
     final previous = current.undo();
     if (previous == null) return;
     _clipboardRequest++;
+    // Undo 후 선택된 주석 ID가 현재 목록에서 사라졌다면 선택 표시도 함께 해제
     _syncSelection(current);
     _statusMessage = '실행 취소됨 (${previous.actionLabel})';
     _notify();
@@ -383,6 +393,7 @@ class WorkspaceController extends ChangeNotifier {
     final next = current.redo();
     if (next == null) return;
     _clipboardRequest++;
+    // Undo 후 선택된 주석 ID가 현재 목록에서 사라졌다면 선택 표시도 함께 해제
     _syncSelection(current);
     _statusMessage = '다시 실행됨 (${next.actionLabel})';
     _notify();
@@ -423,6 +434,8 @@ class WorkspaceController extends ChangeNotifier {
     _notify();
   }
 
+  /// 현재 지정된 `cropRect` 영역으로 이미지와 마크업을 잘라 새 캡처 항목으로 교체합니다.
+  /// 원본을 대체한 뒤 기존 이미지 리소스는 해제하고, 잘라낸 결과를 클립보드에 자동 복사합니다.
   Future<void> applyCrop() async {
     final current = _selectedItem;
     final cropRect = _cropRect;
@@ -466,6 +479,8 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
+  /// 현재 선택된 캡처에서 텍스트(OCR)를 추출합니다.
+  /// 반환값은 본문 텍스트, 빈 결과 안내, 오류 메시지 중 하나를 담습니다.
   Future<({String? text, String? emptyMessage, String? errorMessage})>
   extractText() async {
     final current = _selectedItem;
@@ -527,6 +542,8 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
+  /// 현재 편집 상태를 클립보드에 복사합니다.
+  /// `_clipboardRequest` 세대 번호를 비교해, 복사 도중 사용자가 다른 캡처를 고르거나 편집을 취소하면 오래된 복사를 중단합니다.
   Future<bool> copyToClipboard({
     ClipboardCopyReason reason = ClipboardCopyReason.manual,
   }) async {
@@ -567,6 +584,7 @@ class WorkspaceController extends ChangeNotifier {
     return ok;
   }
 
+  /// PNG 자동/기본 저장 폴더를 변경하거나(`clear: false`) 지정 해제(`clear: true`)합니다.
   Future<void> changeSaveDirectory({bool clear = false}) async {
     if (_exportSettingsLoading || _exportBusy) return;
     _exportBusy = true;
@@ -613,6 +631,7 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
+  /// 캡처 직후 자동 저장 옵션을 켜거나 끕니다. 저장 폴더가 아직 없으면 먼저 폴더 선택 창을 엽니다.
   Future<void> toggleAutoSave() async {
     if (_exportSettingsLoading || _exportBusy) return;
     _exportBusy = true;
@@ -647,6 +666,7 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
+  /// 현재 캡처(마크업 포함)를 PNG 파일로 저장합니다. `chooseLocation`이 true면 매번 저장 위치를 물어봅니다.
   Future<String?> saveToFile({bool chooseLocation = false}) async {
     final current = _selectedItem;
     if (current == null || _exportSettingsLoading || _exportBusy) return null;

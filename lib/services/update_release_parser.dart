@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+/// GitHub Releases API 응답에 담긴 버전·변경사항·플랫폼별 다운로드 에셋 정보 모델
 class ReleaseInfo {
   final String currentVersion;
   final String latestVersion;
@@ -86,6 +87,7 @@ class UpdateReleaseParser {
     return null;
   }
 
+  /// GitHub Releases JSON에서 현재 OS(`isMacOS`/`isWindows`)에 맞는 설치 에셋과 체크섬 URL을 추출합니다.
   static ReleaseInfo parseReleaseJson(
     Map<String, dynamic> json, {
     required String currentVersion,

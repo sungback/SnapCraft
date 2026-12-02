@@ -6,6 +6,8 @@ import '../theme/app_colors.dart';
 import 'toolbar_action_row.dart';
 import 'toolbar_markup_row.dart';
 
+/// 앱 상단 2단 툴바:
+/// 윗줄(`ToolbarActionRow`)은 캡처·OCR·내보내기·설정을, 아랫줄(`ToolbarMarkupRow`)은 마크업 도구·색상·굵기·Undo/Redo를 담당합니다.
 class TopToolbar extends StatelessWidget {
   final bool hasActiveCapture;
   final bool isCapturing;

@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 
 enum _SaveAction { chooseDirectory, clearDirectory, toggleAutoSave, saveAs }
 
+/// 상단 툴바 1행: 화면 캡처 버튼, 파일 열기, 단축키/업데이트, OCR, 에이전트 복사, 핀 고정, 클립보드/PNG 저장 액션
 class ToolbarActionRow extends StatelessWidget {
   final bool hasActiveCapture;
   final bool isCapturing;
@@ -164,6 +165,7 @@ class ToolbarActionRow extends StatelessWidget {
     );
   }
 
+  /// 새 버전이 감지되면 초록색 업데이트 배지 버튼을, 평소에는 버전/업데이트 확인 아이콘 버튼을 표시합니다.
   Widget _buildUpdateButton() {
     if (availableUpdateVersion != null) {
       return FilledButton.tonalIcon(
@@ -283,6 +285,7 @@ class ToolbarActionRow extends StatelessWidget {
     );
   }
 
+  /// PNG 저장 버튼 옆 드롭다운: 저장 폴더 지정/변경/해제, 캡처 시 자동 저장, 다른 위치에 저장 메뉴를 제공합니다.
   Widget _buildSaveOptionsMenu() {
     return PopupMenuButton<_SaveAction>(
       tooltip: autoSaveEnabled ? 'PNG 저장 옵션 (자동 저장 켜짐)' : 'PNG 저장 옵션',

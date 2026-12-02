@@ -11,6 +11,7 @@
 
 namespace {
 
+// PNG 바이트를 Windows 표준 비트맵(CF_DIB) 메모리 블록으로 변환합니다.
 HGLOBAL CreateDibFromPngBytes(const std::vector<uint8_t>& png_bytes) {
   if (png_bytes.empty()) return nullptr;
 
@@ -107,6 +108,8 @@ std::optional<std::string> GetClipboardFirstFilePath() {
   return result;
 }
 
+// PNG, CF_DIB, CF_HDROP(파일 드롭), CF_UNICODETEXT(파일 경로) 4가지 포맷을
+// 한 번에 클립보드에 기록해 GUI 앱과 터미널 AI 에이전트 모두에서 붙여넣기가 동작하도록 합니다.
 bool CopyPngAndFileToClipboard(HWND owner,
                                const std::vector<uint8_t>& png_bytes,
                                const std::wstring& file_path) {

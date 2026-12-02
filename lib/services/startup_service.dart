@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// OS 로그인 시 SnapCraft를 `--start-minimized`로 자동 실행하도록 등록/해제하는 서비스
 class StartupService {
   StartupService._();
   static final StartupService instance = StartupService._();
@@ -25,6 +26,8 @@ class StartupService {
     }
   }
 
+  /// OS 로그인 시 자동 실행을 켜거나 끕니다.
+  /// macOS는 `~/Library/LaunchAgents/*.plist`를 생성/삭제하고, Windows는 `HKCU\...\Run` 레지스트리를 수정합니다.
   Future<void> setEnabled(bool value, {String? executablePath}) async {
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
       final exe = executablePath ?? Platform.resolvedExecutable;
