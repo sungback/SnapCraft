@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snap_craft/services/update_installer_macos.dart';
 import 'package:snap_craft/services/update_service.dart';
@@ -113,6 +115,97 @@ void main() {
         ),
         throwsA(isA<FormatException>()),
       );
+    });
+  });
+
+  group('resignMacBundleForTcc', () {
+    test(
+      'signs frameworks individually without --deep or --options runtime before signing app',
+      () async {
+        final temp = await Directory.systemTemp.createTemp('snapcraft_resign_');
+        addTearDown(() => temp.delete(recursive: true));
+
+        final appDir = Directory('${temp.path}/snap_craft.app');
+        final frameworksDir = Directory('${appDir.path}/Contents/Frameworks');
+        await Directory('${frameworksDir.path}/App.framework').create(recursive: true);
+        await Directory('${frameworksDir.path}/HotKey.framework').create(recursive: true);
+        final updateDir = await Directory('${temp.path}/update').create();
+
+        final calls = <(String, List<String>)>[];
+        Future<ProcessResult> fakeRunner(String exe, List<String> args) async {
+          calls.add((exe, args));
+          if (exe == '/usr/bin/security') {
+            return ProcessResult(
+              0,
+              0,
+              '  1) ABCDEF1234 "Apple Development: Tester (TEAM12345)"\n',
+              '',
+            );
+          }
+          return ProcessResult(0, 0, '', '');
+        }
+
+        await MacUpdateInstaller.resignMacBundleForTcc(
+          appDir.path,
+          updateDir,
+          runProcess: fakeRunner,
+        );
+
+        expect(calls, hasLength(5));
+        expect(calls[0].$1, '/usr/bin/security');
+
+        // Frameworks signed individually first, no --deep or --options runtime
+        expect(calls[1].$1, '/usr/bin/codesign');
+        expect(calls[1].$2, [
+          '--force',
+          '--sign',
+          'Apple Development: Tester (TEAM12345)',
+          '${frameworksDir.path}/App.framework',
+        ]);
+        expect(calls[2].$1, '/usr/bin/codesign');
+        expect(calls[2].$2, [
+          '--force',
+          '--sign',
+          'Apple Development: Tester (TEAM12345)',
+          '${frameworksDir.path}/HotKey.framework',
+        ]);
+
+        // Main app signed afterward without --deep or --options runtime
+        expect(calls[3].$1, '/usr/bin/codesign');
+        expect(calls[3].$2, [
+          '--force',
+          '--entitlements',
+          '${updateDir.path}/Release.entitlements',
+          '--sign',
+          'Apple Development: Tester (TEAM12345)',
+          appDir.path,
+        ]);
+
+        // Strict verification last
+        expect(calls[4].$1, '/usr/bin/codesign');
+        expect(calls[4].$2, ['--verify', '--deep', '--strict', appDir.path]);
+      },
+    );
+
+    test('skips codesign when no signing identity is installed', () async {
+      final temp = await Directory.systemTemp.createTemp('snapcraft_nocert_');
+      addTearDown(() => temp.delete(recursive: true));
+
+      final appDir = await Directory('${temp.path}/snap_craft.app').create();
+      final updateDir = await Directory('${temp.path}/update').create();
+      final calls = <(String, List<String>)>[];
+
+      await MacUpdateInstaller.resignMacBundleForTcc(
+        appDir.path,
+        updateDir,
+        runProcess: (exe, args) async {
+          calls.add((exe, args));
+          return ProcessResult(0, 0, '0 valid identities found\n', '');
+        },
+      );
+
+      expect(calls, hasLength(1));
+      expect(calls.single.$1, '/usr/bin/security');
     });
   });
 }

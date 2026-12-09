@@ -1,8 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'update_scripts.dart';
+
+typedef MacProcessRunner =
+    Future<ProcessResult> Function(String executable, List<String> arguments);
 
 /// 내려받은 macOS 업데이트(.zip/.dmg)를 검증하고 현재 앱을 교체한다.
 class MacUpdateInstaller {
@@ -107,9 +111,16 @@ class MacUpdateInstaller {
   Future<void> _resignMacBundleForTcc(
     String appBundlePath,
     Directory updateDir,
-  ) async {
+  ) => resignMacBundleForTcc(appBundlePath, updateDir);
+
+  @visibleForTesting
+  static Future<void> resignMacBundleForTcc(
+    String appBundlePath,
+    Directory updateDir, {
+    MacProcessRunner runProcess = Process.run,
+  }) async {
     try {
-      final findRes = await Process.run('/usr/bin/security', [
+      final findRes = await runProcess('/usr/bin/security', [
         'find-identity',
         '-v',
         '-p',
@@ -122,13 +133,15 @@ class MacUpdateInstaller {
       final output = findRes.stdout.toString();
       String? certName;
 
-      final devIdMatch = RegExp(r'"(Developer ID Application:[^"]+)"')
-          .firstMatch(output);
+      final devIdMatch = RegExp(
+        r'"(Developer ID Application:[^"]+)"',
+      ).firstMatch(output);
       if (devIdMatch != null) {
         certName = devIdMatch.group(1);
       } else {
-        final appleDevMatch = RegExp(r'"(Apple Development:[^"]+)"')
-            .firstMatch(output);
+        final appleDevMatch = RegExp(
+          r'"(Apple Development:[^"]+)"',
+        ).firstMatch(output);
         if (appleDevMatch != null) {
           certName = appleDevMatch.group(1);
         }
@@ -153,11 +166,26 @@ class MacUpdateInstaller {
 ''',
       );
 
-      final signResult = await Process.run('/usr/bin/codesign', [
+      final frameworksDir = Directory('$appBundlePath/Contents/Frameworks');
+      if (await frameworksDir.exists()) {
+        final entries =
+            frameworksDir.listSync(followLinks: false)
+              ..sort((a, b) => a.path.compareTo(b.path));
+        for (final entity in entries) {
+          final fwSignResult = await runProcess('/usr/bin/codesign', [
+            '--force',
+            '--sign',
+            certName,
+            entity.path,
+          ]);
+          if (fwSignResult.exitCode != 0) {
+            throw Exception('프레임워크 코드 서명 실패: ${fwSignResult.stderr}');
+          }
+        }
+      }
+
+      final signResult = await runProcess('/usr/bin/codesign', [
         '--force',
-        '--deep',
-        '--options',
-        'runtime',
         '--entitlements',
         entitlementsFile.path,
         '--sign',
@@ -167,7 +195,15 @@ class MacUpdateInstaller {
       if (signResult.exitCode != 0) {
         throw Exception('업데이트 코드 서명 실패: ${signResult.stderr}');
       }
-      await _verifyMacSignature(appBundlePath);
+      final verifyResult = await runProcess('/usr/bin/codesign', [
+        '--verify',
+        '--deep',
+        '--strict',
+        appBundlePath,
+      ]);
+      if (verifyResult.exitCode != 0) {
+        throw Exception('손상되었거나 서명이 유효하지 않은 업데이트입니다: ${verifyResult.stderr}');
+      }
     } catch (error) {
       throw Exception('화면 기록 권한용 서명을 준비하지 못했습니다: $error');
     }
