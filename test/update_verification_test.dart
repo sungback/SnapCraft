@@ -127,8 +127,14 @@ void main() {
 
         final appDir = Directory('${temp.path}/snap_craft.app');
         final frameworksDir = Directory('${appDir.path}/Contents/Frameworks');
-        await Directory('${frameworksDir.path}/App.framework').create(recursive: true);
-        await Directory('${frameworksDir.path}/HotKey.framework').create(recursive: true);
+        final appFramework = Directory(
+          '${frameworksDir.path}${Platform.pathSeparator}App.framework',
+        );
+        final hotkeyFramework = Directory(
+          '${frameworksDir.path}${Platform.pathSeparator}HotKey.framework',
+        );
+        await appFramework.create(recursive: true);
+        await hotkeyFramework.create(recursive: true);
         final updateDir = await Directory('${temp.path}/update').create();
 
         final calls = <(String, List<String>)>[];
@@ -160,14 +166,14 @@ void main() {
           '--force',
           '--sign',
           'Apple Development: Tester (TEAM12345)',
-          '${frameworksDir.path}/App.framework',
+          appFramework.path,
         ]);
         expect(calls[2].$1, '/usr/bin/codesign');
         expect(calls[2].$2, [
           '--force',
           '--sign',
           'Apple Development: Tester (TEAM12345)',
-          '${frameworksDir.path}/HotKey.framework',
+          hotkeyFramework.path,
         ]);
 
         // Main app signed afterward without --deep or --options runtime
