@@ -100,6 +100,20 @@ class HotkeyService {
     }
   }
 
+  /// 단축키 녹화 중 기존 글로벌 단축키가 실행되지 않도록 OS 등록을 일시 해제합니다.
+  Future<void> suspend() async {
+    try {
+      await hotKeyManager.unregisterAll();
+    } catch (_) {
+      // 테스트 또는 미지원 환경에서는 무시합니다.
+    }
+  }
+
+  /// 일시 해제했던 글로벌 단축키를 다시 OS에 등록합니다.
+  Future<void> resume() async {
+    await _registerAll();
+  }
+
   /// 특정 캡처 모드의 단축키를 변경해 저장한 뒤 전체 단축키를 다시 등록합니다.
   Future<void> updateHotKey(CaptureMode mode, HotKey newHotKey) async {
     final scopedHotKey = HotKey(

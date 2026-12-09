@@ -2,6 +2,9 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.40
+- 단축키 설정 다이얼로그에서 새 단축키 녹화 중 기존 글로벌 단축키를 일시 해제(`suspend`)하고, 취소·적용·기본값 복원·창 닫기 시 재등록(`resume`)하여 기존 단축키 충돌 방지
+
 ## v1.0.39
 - macOS 인앱 업데이트 재서명(`resignMacBundleForTcc`)에서 `--deep`과 `--options runtime`을 제거하고 `Contents/Frameworks/*`를 개별 서명한 뒤 앱 본체를 서명하도록 CI 서명 정책과 일치화
 

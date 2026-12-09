@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:screen_capturer/screen_capturer.dart';
@@ -22,12 +24,47 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
   CaptureMode? _recordingMode;
   HotKey? _recordedHotKey;
   String? _errorMessage;
+  bool _hotkeysSuspended = false;
+
+  @override
+  void dispose() {
+    if (_hotkeysSuspended) {
+      _hotkeysSuspended = false;
+      unawaited(_hotkeyService.resume().catchError((_) {}));
+    }
+    super.dispose();
+  }
 
   Future<void> _startRecording(CaptureMode mode) async {
+    if (!_hotkeysSuspended) {
+      _hotkeysSuspended = true;
+      await _hotkeyService.suspend();
+    }
+    if (!mounted) return;
     setState(() {
       _recordingMode = mode;
       _recordedHotKey = _hotkeyService.hotKeys[mode];
     });
+  }
+
+  Future<void> _cancelRecording() async {
+    setState(() {
+      _recordingMode = null;
+      _recordedHotKey = null;
+    });
+    if (_hotkeysSuspended) {
+      _hotkeysSuspended = false;
+      String? error;
+      try {
+        await _hotkeyService.resume();
+      } on StateError catch (e) {
+        error = e.message;
+      }
+      if (!mounted) return;
+      if (error != null) {
+        setState(() => _errorMessage = error);
+      }
+    }
   }
 
   Future<void> _saveRecordedHotKey() async {
@@ -35,7 +72,11 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
     final hotKey = _recordedHotKey;
     String? error;
     if (mode != null && hotKey != null) {
+      _hotkeysSuspended = false;
       error = await _apply(() => _hotkeyService.updateHotKey(mode, hotKey));
+    } else if (_hotkeysSuspended) {
+      _hotkeysSuspended = false;
+      error = await _apply(_hotkeyService.resume);
     }
     if (!mounted) return;
     setState(() {
@@ -46,6 +87,7 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
   }
 
   Future<void> _resetDefaults() async {
+    _hotkeysSuspended = false;
     final error = await _apply(_hotkeyService.resetToDefaults);
     if (!mounted) return;
     setState(() {
@@ -83,7 +125,8 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
       ),
       content: SizedBox(
         width: 440,
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -182,12 +225,7 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _recordingMode = null;
-                              _recordedHotKey = null;
-                            });
-                          },
+                          onPressed: _cancelRecording,
                           child: const Text('취소'),
                         ),
                         const SizedBox(width: 8),
@@ -202,6 +240,7 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
               ),
             ],
           ],
+        ),
         ),
       ),
       actions: [
