@@ -53,115 +53,137 @@ class ToolbarActionRow extends StatelessWidget {
     required this.onSaveFileAs,
   });
 
+  static const double compactBreakpoint = 1220;
+
   @override
   Widget build(BuildContext context) {
     final hotkeyService = HotkeyService.instance;
 
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      runSpacing: 8,
-      children: [
-        _buildCaptureButton(
-          icon: Icons.crop_free_rounded,
-          label: '영역 캡쳐',
-          shortcut: hotkeyService.formatHotKey(CaptureMode.region),
-          primary: true,
-          onPressed: isCapturing
-              ? null
-              : () => onTriggerCapture(CaptureMode.region),
-        ),
-        const SizedBox(width: 8),
-        _buildCaptureButton(
-          icon: Icons.fullscreen_rounded,
-          label: '전체 화면',
-          shortcut: hotkeyService.formatHotKey(CaptureMode.screen),
-          onPressed: isCapturing
-              ? null
-              : () => onTriggerCapture(CaptureMode.screen),
-        ),
-        const SizedBox(width: 8),
-        _buildCaptureButton(
-          icon: Icons.web_asset_rounded,
-          label: '창 캡쳐',
-          shortcut: hotkeyService.formatHotKey(CaptureMode.window),
-          onPressed: isCapturing
-              ? null
-              : () => onTriggerCapture(CaptureMode.window),
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: '이미지 파일 열기 (Cmd/Ctrl + O)',
-          child: IconButton(
-            onPressed: isCapturing ? null : onOpenImageFile,
-            icon: const Icon(Icons.folder_open_rounded, size: 20),
-            color: Colors.white70,
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.control,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < compactBreakpoint;
+        final gap = compact ? 6.0 : 8.0;
+        final groupGap = compact ? 8.0 : 12.0;
+
+        return Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 8,
+          children: [
+            _buildCaptureButton(
+              icon: Icons.crop_free_rounded,
+              label: '영역 캡쳐',
+              shortcut: hotkeyService.formatHotKey(CaptureMode.region),
+              primary: true,
+              compact: compact,
+              onPressed: isCapturing
+                  ? null
+                  : () => onTriggerCapture(CaptureMode.region),
+            ),
+            SizedBox(width: gap),
+            _buildCaptureButton(
+              icon: Icons.fullscreen_rounded,
+              label: '전체 화면',
+              shortcut: hotkeyService.formatHotKey(CaptureMode.screen),
+              compact: compact,
+              onPressed: isCapturing
+                  ? null
+                  : () => onTriggerCapture(CaptureMode.screen),
+            ),
+            SizedBox(width: gap),
+            _buildCaptureButton(
+              icon: Icons.web_asset_rounded,
+              label: '창 캡쳐',
+              shortcut: hotkeyService.formatHotKey(CaptureMode.window),
+              compact: compact,
+              onPressed: isCapturing
+                  ? null
+                  : () => onTriggerCapture(CaptureMode.window),
+            ),
+            SizedBox(width: compact ? 4 : 6),
+            Tooltip(
+              message: '이미지 파일 열기 (Cmd/Ctrl + O)',
+              child: IconButton(
+                onPressed: isCapturing ? null : onOpenImageFile,
+                icon: const Icon(Icons.folder_open_rounded, size: 20),
+                color: Colors.white70,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.control,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: '글로벌 단축키 설정',
-          child: IconButton(
-            onPressed: onOpenShortcutSettings,
-            icon: const Icon(Icons.keyboard_alt_outlined, size: 20),
-            color: Colors.white70,
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.control,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+            SizedBox(width: compact ? 4 : 6),
+            Tooltip(
+              message: '글로벌 단축키 설정',
+              child: IconButton(
+                onPressed: onOpenShortcutSettings,
+                icon: const Icon(Icons.keyboard_alt_outlined, size: 20),
+                color: Colors.white70,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.control,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        _buildUpdateButton(),
-        const SizedBox(width: 12),
-        Tooltip(
-          message: '화면 텍스트 추출 (로컬 OCR)',
-          child: FilledButton.tonalIcon(
-            onPressed: hasActiveCapture ? onExtractText : null,
-            icon: const Icon(Icons.document_scanner_rounded, size: 17),
-            label: const Text('텍스트 추출'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.control,
-              foregroundColor: AppColors.accent,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            SizedBox(width: compact ? 4 : 6),
+            _buildUpdateButton(),
+            SizedBox(width: groupGap),
+            Tooltip(
+              message: '화면 텍스트 추출 (로컬 OCR)',
+              child: FilledButton.tonalIcon(
+                onPressed: hasActiveCapture ? onExtractText : null,
+                icon: const Icon(Icons.document_scanner_rounded, size: 17),
+                label: const Text('텍스트 추출'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.control,
+                  foregroundColor: AppColors.accent,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 10 : 12,
+                    vertical: 12,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        _buildAgentCopyMenu(),
-        const SizedBox(width: 8),
-        _buildPinButton(),
-        const SizedBox(width: 8),
-        FilledButton.tonalIcon(
-          onPressed: hasActiveCapture ? onCopyClipboard : null,
-          icon: const Icon(Icons.copy_rounded, size: 17),
-          label: const Text('클립보드 복사'),
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF2B3040),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          ),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          onPressed: hasActiveCapture && !isExportBusy ? onSaveFile : null,
-          icon: const Icon(Icons.download_rounded, size: 18),
-          label: const Text('PNG 저장'),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          ),
-        ),
-        _buildSaveOptionsMenu(),
-      ],
+            SizedBox(width: gap),
+            _buildAgentCopyMenu(compact: compact),
+            SizedBox(width: gap),
+            _buildPinButton(),
+            SizedBox(width: gap),
+            FilledButton.tonalIcon(
+              onPressed: hasActiveCapture ? onCopyClipboard : null,
+              icon: const Icon(Icons.copy_rounded, size: 17),
+              label: const Text('클립보드 복사'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF2B3040),
+                foregroundColor: Colors.white,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 11 : 14,
+                  vertical: 12,
+                ),
+              ),
+            ),
+            SizedBox(width: gap),
+            FilledButton.icon(
+              onPressed: hasActiveCapture && !isExportBusy ? onSaveFile : null,
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('PNG 저장'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 12 : 16,
+                  vertical: 12,
+                ),
+              ),
+            ),
+            _buildSaveOptionsMenu(),
+          ],
+        );
+      },
     );
   }
 
@@ -210,7 +232,7 @@ class ToolbarActionRow extends StatelessWidget {
     );
   }
 
-  Widget _buildAgentCopyMenu() {
+  Widget _buildAgentCopyMenu({required bool compact}) {
     return PopupMenuButton<String>(
       tooltip: '에이전트용 템플릿 복사 (AI 프롬프트)',
       enabled: hasActiveCapture,
@@ -234,7 +256,10 @@ class ToolbarActionRow extends StatelessWidget {
         ),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 9 : 11,
+          vertical: 10,
+        ),
         decoration: BoxDecoration(
           color: const Color(0xFF282B36),
           borderRadius: BorderRadius.circular(8),
@@ -348,52 +373,61 @@ class ToolbarActionRow extends StatelessWidget {
     required String label,
     required String shortcut,
     required VoidCallback? onPressed,
+    required bool compact,
     bool primary = false,
   }) {
-    return ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: primary
-            ? const Color(0xFF4F46E5)
-            : const Color(0xFF282C37),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(
-            color: primary ? const Color(0xFF6366F1) : const Color(0xFF363B49),
+    return Tooltip(
+      message: shortcut.isEmpty ? label : '$label ($shortcut)',
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary
+              ? const Color(0xFF4F46E5)
+              : const Color(0xFF282C37),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 12,
+            vertical: 10,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(
+              color: primary
+                  ? const Color(0xFF6366F1)
+                  : const Color(0xFF363B49),
+            ),
           ),
         ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 17),
-          const SizedBox(width: 7),
-          Text(
-            label,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-          ),
-          if (shortcut.isNotEmpty) ...[
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17),
             const SizedBox(width: 7),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.black26,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                shortcut,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w500,
+            Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            if (!compact && shortcut.isNotEmpty) ...[
+              const SizedBox(width: 7),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  shortcut,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

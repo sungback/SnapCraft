@@ -239,15 +239,15 @@ void main() {
         ),
       );
 
-      // 번호 툴 칩 선택 확인
-      final numberChip = find.text('번호');
+      // 번호 툴 칩 선택 확인 (기본 800px 테스트 뷰포트에서는 컴팩트 아이콘 모드)
+      final numberChip = find.byIcon(Icons.format_list_numbered_rounded);
       expect(numberChip, findsOneWidget);
       await tester.tap(numberChip);
       await tester.pump();
       expect(selectedTool, AnnotationTool.stepCounter);
 
       // 자르기 버튼 확인
-      final cropButton = find.text('자르기');
+      final cropButton = find.byIcon(Icons.crop_rounded);
       expect(cropButton, findsOneWidget);
       await tester.ensureVisible(cropButton);
       await tester.tap(cropButton);

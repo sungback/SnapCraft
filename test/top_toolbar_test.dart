@@ -18,8 +18,10 @@ void main() {
     VoidCallback? onToggleAutoSave,
     VoidCallback? onSaveAs,
     ValueChanged<AnnotationTool>? onSelectTool,
+    VoidCallback? onDeleteSelectedAnnotation,
+    Size surfaceSize = const Size(880, 780),
   }) async {
-    await tester.binding.setSurfaceSize(const Size(880, 780));
+    await tester.binding.setSurfaceSize(surfaceSize);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -51,6 +53,7 @@ void main() {
             onSaveFileAs: onSaveAs ?? () {},
             onOpenShortcutSettings: () {},
             onOpenUpdateDialog: () {},
+            onDeleteSelectedAnnotation: onDeleteSelectedAnnotation,
           ),
         ),
       ),
@@ -110,11 +113,17 @@ void main() {
       tester,
       hasCapture: true,
       onSelectTool: (tool) => selected = tool,
+      onDeleteSelectedAnnotation: () {},
     );
     expect(find.text('모자이크'), findsNothing);
-    expect(find.text('보안 가림'), findsOneWidget);
-    await tester.ensureVisible(find.text('보안 가림'));
-    await tester.tap(find.text('보안 가림'));
+    expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
+    // At 880px minimum width, compact icon-only mode keeps the entire row visible.
+    expect(find.text('보안 가림'), findsNothing);
+    expect(
+      tester.getRect(find.byIcon(Icons.delete_sweep_outlined)).right,
+      lessThanOrEqualTo(880),
+    );
+    await tester.tap(find.byIcon(Icons.shield_rounded));
     await tester.pumpAndSettle();
     expect(selected, AnnotationTool.redaction);
     expect(tester.takeException(), isNull);
@@ -129,15 +138,40 @@ void main() {
       hasCapture: true,
       onSelectTool: (tool) => selected = tool,
     );
-    expect(find.text('블러'), findsOneWidget);
     expect(find.byIcon(Icons.blur_on_rounded), findsOneWidget);
-    final redactionRect = tester.getRect(find.text('보안 가림'));
-    final blurRect = tester.getRect(find.text('블러'));
+    final redactionRect = tester.getRect(find.byIcon(Icons.shield_rounded));
+    final blurRect = tester.getRect(find.byIcon(Icons.blur_on_rounded));
     expect(blurRect.left, greaterThan(redactionRect.right));
-    await tester.ensureVisible(find.text('블러'));
+    await tester.tap(find.byIcon(Icons.blur_on_rounded));
+    await tester.pumpAndSettle();
+    expect(selected, AnnotationTool.blur);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('markup tools show text labels at wide width and action row fits single line at default width', (
+    tester,
+  ) async {
+    AnnotationTool? selected;
+    await pumpToolbar(
+      tester,
+      hasCapture: true,
+      surfaceSize: const Size(1400, 780),
+      onSelectTool: (tool) => selected = tool,
+    );
+    expect(find.text('보안 가림'), findsOneWidget);
+    expect(find.text('블러'), findsOneWidget);
     await tester.tap(find.text('블러'));
     await tester.pumpAndSettle();
     expect(selected, AnnotationTool.blur);
+
+    await pumpToolbar(
+      tester,
+      hasCapture: true,
+      surfaceSize: const Size(1180, 780),
+    );
+    final captureCenterY = tester.getCenter(find.text('영역 캡쳐')).dy;
+    final saveCenterY = tester.getCenter(find.text('PNG 저장')).dy;
+    expect((captureCenterY - saveCenterY).abs(), lessThanOrEqualTo(4.0));
     expect(tester.takeException(), isNull);
   });
 

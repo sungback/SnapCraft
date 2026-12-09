@@ -46,152 +46,233 @@ class ToolbarMarkupRow extends StatelessWidget {
     required this.onClearAnnotations,
   });
 
+  static const double compactBreakpoint = 1340;
+
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _buildToolChip(tool: AnnotationTool.select, icon: Icons.near_me_rounded),
-          _buildToolChip(tool: AnnotationTool.pen, icon: Icons.edit_rounded),
-          _buildToolChip(
-            tool: AnnotationTool.highlighter,
-            icon: Icons.border_color_rounded,
-          ),
-          _buildToolChip(
-            tool: AnnotationTool.rectangle,
-            icon: Icons.crop_din_rounded,
-          ),
-          _buildToolChip(
-            tool: AnnotationTool.arrow,
-            icon: Icons.north_east_rounded,
-          ),
-          _buildToolChip(tool: AnnotationTool.text, icon: Icons.title_rounded),
-          _buildToolChip(
-            tool: AnnotationTool.stepCounter,
-            icon: Icons.format_list_numbered_rounded,
-          ),
-          _buildToolChip(
-            tool: AnnotationTool.redaction,
-            icon: Icons.shield_rounded,
-          ),
-          _buildToolChip(
-            tool: AnnotationTool.blur,
-            icon: Icons.blur_on_rounded,
-          ),
-          _buildCropButton(),
-          _buildVerticalDivider(),
-          for (final color in paletteColors)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: InkWell(
-                onTap: () => onSelectColor(color),
-                borderRadius: BorderRadius.circular(14),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
-                  width: selectedColor == color ? 24 : 20,
-                  height: selectedColor == color ? 24 : 20,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selectedColor == color
-                          ? Colors.white
-                          : Colors.white24,
-                      width: selectedColor == color ? 2.5 : 1,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < compactBreakpoint;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _buildToolChip(
+                tool: AnnotationTool.select,
+                icon: Icons.near_me_rounded,
+                compact: compact,
+              ),
+              _buildToolChip(
+                tool: AnnotationTool.pen,
+                icon: Icons.edit_rounded,
+                compact: compact,
+              ),
+              _buildToolChip(
+                tool: AnnotationTool.highlighter,
+                icon: Icons.border_color_rounded,
+                compact: compact,
+              ),
+              _buildToolChip(
+                tool: AnnotationTool.rectangle,
+                icon: Icons.crop_din_rounded,
+                compact: compact,
+              ),
+              _buildToolChip(
+                tool: AnnotationTool.arrow,
+                icon: Icons.north_east_rounded,
+                compact: compact,
+              ),
+              _buildToolChip(
+                tool: AnnotationTool.text,
+                icon: Icons.title_rounded,
+                compact: compact,
+              ),
+              _buildToolChip(
+                tool: AnnotationTool.stepCounter,
+                icon: Icons.format_list_numbered_rounded,
+                compact: compact,
+              ),
+              _buildToolChip(
+                tool: AnnotationTool.redaction,
+                icon: Icons.shield_rounded,
+                compact: compact,
+              ),
+              _buildToolChip(
+                tool: AnnotationTool.blur,
+                icon: Icons.blur_on_rounded,
+                compact: compact,
+              ),
+              _buildCropButton(compact: compact),
+              _buildVerticalDivider(compact: compact),
+              for (final color in paletteColors)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 3),
+                  child: InkWell(
+                    onTap: () => onSelectColor(color),
+                    borderRadius: BorderRadius.circular(14),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      width: selectedColor == color
+                          ? (compact ? 22 : 24)
+                          : (compact ? 18 : 20),
+                      height: selectedColor == color
+                          ? (compact ? 22 : 24)
+                          : (compact ? 18 : 20),
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selectedColor == color
+                              ? Colors.white
+                              : Colors.white24,
+                          width: selectedColor == color ? 2.5 : 1,
+                        ),
+                        boxShadow: selectedColor == color
+                            ? [
+                                BoxShadow(
+                                  color: color.withValues(alpha: 0.55),
+                                  blurRadius: 6,
+                                ),
+                              ]
+                            : null,
+                      ),
                     ),
-                    boxShadow: selectedColor == color
-                        ? [
-                            BoxShadow(
-                              color: color.withValues(alpha: 0.55),
-                              blurRadius: 6,
-                            ),
-                          ]
-                        : null,
                   ),
                 ),
+              _buildVerticalDivider(compact: compact),
+              _buildStrokeOption(
+                label: '세밀',
+                widthValue: 3.0,
+                compact: compact,
               ),
-            ),
-          _buildVerticalDivider(),
-          _buildStrokeOption(label: '세밀', widthValue: 3.0),
-          const SizedBox(width: 4),
-          _buildStrokeOption(label: '보통', widthValue: 5.0),
-          const SizedBox(width: 4),
-          _buildStrokeOption(label: '굵게', widthValue: 9.0),
-          _buildVerticalDivider(),
-          IconButton(
-            onPressed: hasActiveCapture && canUndo ? onUndo : null,
-            tooltip: '실행 취소 (Cmd/Ctrl + Z)',
-            icon: const Icon(Icons.undo_rounded, size: 19),
+              SizedBox(width: compact ? 3 : 4),
+              _buildStrokeOption(
+                label: '보통',
+                widthValue: 5.0,
+                compact: compact,
+              ),
+              SizedBox(width: compact ? 3 : 4),
+              _buildStrokeOption(
+                label: '굵게',
+                widthValue: 9.0,
+                compact: compact,
+              ),
+              _buildVerticalDivider(compact: compact),
+              _buildActionIconButton(
+                onPressed: hasActiveCapture && canUndo ? onUndo : null,
+                tooltip: '실행 취소 (Cmd/Ctrl + Z)',
+                icon: Icons.undo_rounded,
+                size: 19,
+                compact: compact,
+              ),
+              _buildActionIconButton(
+                onPressed: hasActiveCapture && canRedo ? onRedo : null,
+                tooltip: '다시 실행 (Cmd/Ctrl + Shift + Z)',
+                icon: Icons.redo_rounded,
+                size: 19,
+                compact: compact,
+              ),
+              if (onDeleteSelectedAnnotation != null)
+                _buildActionIconButton(
+                  onPressed: hasActiveCapture && hasSelectedAnnotation
+                      ? onDeleteSelectedAnnotation
+                      : null,
+                  tooltip: '선택한 주석 삭제 (Delete)',
+                  icon: Icons.backspace_outlined,
+                  size: 18,
+                  compact: compact,
+                ),
+              _buildActionIconButton(
+                onPressed: hasActiveCapture && (canClear ?? canUndo)
+                    ? onClearAnnotations
+                    : null,
+                tooltip: '마크업 모두 지우기',
+                icon: Icons.delete_sweep_outlined,
+                size: 20,
+                compact: compact,
+              ),
+            ],
           ),
-          IconButton(
-            onPressed: hasActiveCapture && canRedo ? onRedo : null,
-            tooltip: '다시 실행 (Cmd/Ctrl + Shift + Z)',
-            icon: const Icon(Icons.redo_rounded, size: 19),
-          ),
-          if (onDeleteSelectedAnnotation != null)
-            IconButton(
-              onPressed: hasActiveCapture && hasSelectedAnnotation
-                  ? onDeleteSelectedAnnotation
-                  : null,
-              tooltip: '선택한 주석 삭제 (Delete)',
-              icon: const Icon(Icons.backspace_outlined, size: 18),
-            ),
-          IconButton(
-            onPressed: hasActiveCapture && (canClear ?? canUndo)
-                ? onClearAnnotations
-                : null,
-            tooltip: '마크업 모두 지우기',
-            icon: const Icon(Icons.delete_sweep_outlined, size: 20),
-          ),
-        ],
-      ),
+        );
+      },
+    );
+  }
+
+  Widget _buildActionIconButton({
+    required VoidCallback? onPressed,
+    required String tooltip,
+    required IconData icon,
+    required double size,
+    required bool compact,
+  }) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon, size: size),
+      visualDensity: compact ? VisualDensity.compact : null,
+      padding: compact ? EdgeInsets.zero : null,
+      constraints: compact
+          ? const BoxConstraints.tightFor(width: 32, height: 32)
+          : null,
     );
   }
 
   Widget _buildToolChip({
     required AnnotationTool tool,
     required IconData icon,
+    required bool compact,
   }) {
     final isSelected = selectedTool == tool;
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: Tooltip(
-        message: '${tool.label} (${tool.tooltip})',
-        child: InkWell(
-          onTap: () => onSelectTool(tool),
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? AppColors.primary.withValues(alpha: 0.22)
-                  : AppColors.chip,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: isSelected
-                    ? AppColors.accent
-                    : AppColors.borderSubtle,
+      padding: EdgeInsets.only(right: compact ? 4 : 6),
+      child: Semantics(
+        label: tool.label,
+        button: true,
+        selected: isSelected,
+        child: Tooltip(
+          message: '${tool.label} (${tool.tooltip})',
+          child: InkWell(
+            onTap: () => onSelectTool(tool),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 10,
+                vertical: 7,
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 16,
-                  color: isSelected ? const Color(0xFF60A5FA) : Colors.white70,
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.primary.withValues(alpha: 0.22)
+                    : AppColors.chip,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.accent
+                      : AppColors.borderSubtle,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  tool.label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: isSelected ? Colors.white : Colors.white70,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: isSelected ? const Color(0xFF60A5FA) : Colors.white70,
                   ),
-                ),
-              ],
+                  if (!compact) ...[
+                    const SizedBox(width: 5),
+                    Text(
+                      tool.label,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: isSelected ? Colors.white : Colors.white70,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -199,50 +280,64 @@ class ToolbarMarkupRow extends StatelessWidget {
     );
   }
 
-  Widget _buildCropButton() {
+  Widget _buildCropButton({required bool compact}) {
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: Tooltip(
-        message: isCropping ? '자르기 취소 (ESC)' : '이미지 자르기 (Crop)',
-        child: InkWell(
-          onTap: hasActiveCapture ? onToggleCrop : null,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: isCropping
-                  ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
-                  : const Color(0xFF262934),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: isCropping
-                    ? const Color(0xFF60A5FA)
-                    : const Color(0xFF323644),
-                width: isCropping ? 1.5 : 1.0,
+      padding: EdgeInsets.only(right: compact ? 4 : 6),
+      child: Semantics(
+        label: '자르기',
+        button: true,
+        selected: isCropping,
+        child: Tooltip(
+          message: isCropping ? '자르기 취소 (ESC)' : '이미지 자르기 (Crop)',
+          child: InkWell(
+            onTap: hasActiveCapture ? onToggleCrop : null,
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 10,
+                vertical: 7,
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.crop_rounded,
-                  size: 16,
+              decoration: BoxDecoration(
+                color: isCropping
+                    ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
+                    : const Color(0xFF262934),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
                   color: isCropping
                       ? const Color(0xFF60A5FA)
-                      : (hasActiveCapture ? Colors.white70 : Colors.white24),
+                      : const Color(0xFF323644),
+                  width: isCropping ? 1.5 : 1.0,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  '자르기',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: isCropping ? FontWeight.w600 : FontWeight.w400,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.crop_rounded,
+                    size: 16,
                     color: isCropping
-                        ? Colors.white
+                        ? const Color(0xFF60A5FA)
                         : (hasActiveCapture ? Colors.white70 : Colors.white24),
                   ),
-                ),
-              ],
+                  if (!compact) ...[
+                    const SizedBox(width: 5),
+                    Text(
+                      '자르기',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: isCropping
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: isCropping
+                            ? Colors.white
+                            : (hasActiveCapture
+                                  ? Colors.white70
+                                  : Colors.white24),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -253,13 +348,17 @@ class ToolbarMarkupRow extends StatelessWidget {
   Widget _buildStrokeOption({
     required String label,
     required double widthValue,
+    required bool compact,
   }) {
     final isSelected = (strokeWidth - widthValue).abs() < 0.5;
     return InkWell(
       onTap: () => onSelectStrokeWidth(widthValue),
       borderRadius: BorderRadius.circular(6),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 6 : 8,
+          vertical: 5,
+        ),
         decoration: BoxDecoration(
           color: isSelected
               ? Colors.white.withValues(alpha: 0.14)
@@ -281,11 +380,11 @@ class ToolbarMarkupRow extends StatelessWidget {
     );
   }
 
-  Widget _buildVerticalDivider() {
+  Widget _buildVerticalDivider({required bool compact}) {
     return Container(
       height: 22,
       width: 1,
-      margin: const EdgeInsets.symmetric(horizontal: 10),
+      margin: EdgeInsets.symmetric(horizontal: compact ? 6 : 10),
       color: AppColors.borderSubtle,
     );
   }
