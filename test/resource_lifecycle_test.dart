@@ -251,4 +251,70 @@ void main() {
       orderedEquals(item.originalBytes),
     );
   }, skip: !Platform.isMacOS);
+
+  test(
+    'subsequent clipboard copies delete replaced clipboard temp files',
+    () async {
+      ExportService.instance.resetClipboardTracking();
+      final item = await capture(annotated: false);
+      final paths = <String>[];
+      const channel = MethodChannel('snap_craft/clipboard');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'copyImageAndFile') {
+              paths.add((call.arguments as Map)['path'] as String);
+              return true;
+            }
+            return null;
+          });
+      addTearDown(() {
+        ExportService.instance.resetClipboardTracking();
+        item.dispose();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      expect(await ExportService.instance.copyToClipboard(item), isTrue);
+      expect(await ExportService.instance.copyToClipboard(item), isTrue);
+      expect(paths, hasLength(2));
+      expect(await File(paths[0]).exists(), isFalse);
+      expect(await File(paths[1]).exists(), isTrue);
+    },
+    skip: !(Platform.isMacOS || Platform.isWindows),
+  );
+
+  test(
+    'subsequent agent copies delete replaced agent temp files and purge cleans item files',
+    () async {
+      ExportService.instance.resetClipboardTracking();
+      final item = await capture(annotated: false);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            SystemChannels.platform,
+            (call) async => null,
+          );
+      addTearDown(() {
+        ExportService.instance.resetClipboardTracking();
+        item.dispose();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      final firstText = await ExportService.instance.copyForAgent(
+        item,
+        template: '{path}',
+      );
+      final secondText = await ExportService.instance.copyForAgent(
+        item,
+        template: '{path}',
+      );
+      expect(firstText, isNotNull);
+      expect(secondText, isNotNull);
+      expect(await File(firstText!).exists(), isFalse);
+      expect(await File(secondText!).exists(), isTrue);
+
+      await ExportService.instance.purgeClipboardFilesForItem(item.id);
+      expect(await File(secondText).exists(), isFalse);
+    },
+  );
 }

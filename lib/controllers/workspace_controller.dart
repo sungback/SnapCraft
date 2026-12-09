@@ -721,6 +721,7 @@ class WorkspaceController extends ChangeNotifier {
     _statusMessage = '캡쳐 항목을 목록에서 삭제했습니다.';
     _notify();
     _releaseCapture(item);
+    unawaited(_exportService.purgeClipboardFilesForItem(item.id));
   }
 
   @override

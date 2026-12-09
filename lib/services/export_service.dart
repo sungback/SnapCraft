@@ -165,11 +165,54 @@ class ExportService {
 
     final text = template.replaceAll('{path}', clipboardFile.path);
     await Clipboard.setData(ClipboardData(text: text));
+
+    final previousAgent = _lastAgentFilePath;
+    _lastAgentFilePath = clipboardFile.path;
+    _trackTempFile(item.id, clipboardFile.path);
+    if (previousAgent != null && previousAgent != clipboardFile.path) {
+      await _untrackAndDelete(previousAgent);
+    }
+
     return text;
   }
 
   int _clipboardRequest = 0;
   Future<void>? _clipboardWrites;
+  String? _lastClipboardFilePath;
+  String? _lastAgentFilePath;
+  final Map<String, Set<String>> _itemTempFiles = <String, Set<String>>{};
+
+  void _trackTempFile(String itemId, String path) {
+    _itemTempFiles.putIfAbsent(itemId, () => <String>{}).add(path);
+  }
+
+  Future<void> _untrackAndDelete(String path) async {
+    for (final paths in _itemTempFiles.values) {
+      paths.remove(path);
+    }
+    _itemTempFiles.removeWhere((_, paths) => paths.isEmpty);
+    if (_lastClipboardFilePath == path) _lastClipboardFilePath = null;
+    if (_lastAgentFilePath == path) _lastAgentFilePath = null;
+    await CaptureFiles.deleteOriginal(path);
+  }
+
+  /// 특정 캡처 항목과 연결된 클립보드/에이전트 임시 PNG 파일을 즉시 정리합니다.
+  Future<void> purgeClipboardFilesForItem(String itemId) async {
+    final paths = _itemTempFiles.remove(itemId);
+    if (paths == null || paths.isEmpty) return;
+    for (final path in paths.toList(growable: false)) {
+      if (_lastClipboardFilePath == path) _lastClipboardFilePath = null;
+      if (_lastAgentFilePath == path) _lastAgentFilePath = null;
+      await CaptureFiles.deleteOriginal(path);
+    }
+  }
+
+  @visibleForTesting
+  void resetClipboardTracking() {
+    _lastClipboardFilePath = null;
+    _lastAgentFilePath = null;
+    _itemTempFiles.clear();
+  }
 
   /// 마크업이 반영된 최종 이미지를 시스템 클립보드에 복사합니다.
   /// 최신 요청만 기록하고 네이티브 쓰기는 직렬화합니다.
@@ -199,7 +242,7 @@ class ExportService {
           );
           await clipboardFile.writeAsBytes(pngBytes, flush: true);
           if (!isCurrent()) {
-            await clipboardFile.delete();
+            await CaptureFiles.deleteOriginal(clipboardFile.path);
             return false;
           }
           try {
@@ -207,13 +250,33 @@ class ExportService {
               'copyImageAndFile',
               {'bytes': pngBytes, 'path': clipboardFile.path},
             );
-            return ok ?? true;
+            final succeeded = ok ?? true;
+            if (succeeded) {
+              final previousClipboard = _lastClipboardFilePath;
+              _lastClipboardFilePath = clipboardFile.path;
+              _trackTempFile(item.id, clipboardFile.path);
+              if (previousClipboard != null &&
+                  previousClipboard != clipboardFile.path) {
+                await _untrackAndDelete(previousClipboard);
+              }
+            } else {
+              await CaptureFiles.deleteOriginal(clipboardFile.path);
+            }
+            return succeeded;
           } on MissingPluginException {
             // Fallback to Pasteboard when running without native channel handler.
+            await CaptureFiles.deleteOriginal(clipboardFile.path);
+          } catch (_) {
+            await CaptureFiles.deleteOriginal(clipboardFile.path);
+            rethrow;
           }
         }
 
         await Pasteboard.writeImage(pngBytes);
+        final previousClipboard = _lastClipboardFilePath;
+        if (previousClipboard != null) {
+          await _untrackAndDelete(previousClipboard);
+        }
         return true;
       }
 
