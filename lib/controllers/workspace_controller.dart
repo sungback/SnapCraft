@@ -15,7 +15,7 @@ import '../services/export_settings_service.dart';
 import '../services/ocr_service.dart';
 
 /// 클립보드 복사 요청 사유
-enum ClipboardCopyReason { manual, redaction, crop }
+enum ClipboardCopyReason { manual, redaction, blur, crop }
 
 /// 워크스페이스의 캡쳐 히스토리, 마크업 편집, 자르기, 내보내기 상태를 관리합니다.
 class WorkspaceController extends ChangeNotifier {
@@ -344,6 +344,8 @@ class WorkspaceController extends ChangeNotifier {
 
     if (annotation.tool == AnnotationTool.redaction) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
+    } else if (annotation.tool == AnnotationTool.blur) {
+      unawaited(copyToClipboard(reason: ClipboardCopyReason.blur));
     }
   }
 
@@ -557,6 +559,7 @@ class WorkspaceController extends ChangeNotifier {
 
     _statusMessage = switch (reason) {
       ClipboardCopyReason.redaction => '보안 가림 이미지를 클립보드에 자동 복사 중...',
+      ClipboardCopyReason.blur => '블러 이미지를 클립보드에 자동 복사 중...',
       ClipboardCopyReason.crop => '잘라낸 이미지를 클립보드에 자동 복사 중...',
       ClipboardCopyReason.manual => '클립보드에 이미지 복사 중...',
     };
@@ -573,6 +576,10 @@ class WorkspaceController extends ChangeNotifier {
         ok
             ? '보안 가림이 반영된 이미지를 클립보드에 자동 복사했습니다.'
             : '보안 가림 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.',
+      ClipboardCopyReason.blur =>
+        ok
+            ? '블러가 반영된 이미지를 클립보드에 자동 복사했습니다.'
+            : '블러 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.',
       ClipboardCopyReason.crop =>
         ok
             ? '잘라낸 이미지를 클립보드에 자동 복사했습니다.'

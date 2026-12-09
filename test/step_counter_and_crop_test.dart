@@ -249,6 +249,7 @@ void main() {
       // 자르기 버튼 확인
       final cropButton = find.text('자르기');
       expect(cropButton, findsOneWidget);
+      await tester.ensureVisible(cropButton);
       await tester.tap(cropButton);
       await tester.pump();
       expect(toggleCropCalled, isTrue);

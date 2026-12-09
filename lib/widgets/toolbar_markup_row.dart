@@ -75,6 +75,10 @@ class ToolbarMarkupRow extends StatelessWidget {
             tool: AnnotationTool.redaction,
             icon: Icons.shield_rounded,
           ),
+          _buildToolChip(
+            tool: AnnotationTool.blur,
+            icon: Icons.blur_on_rounded,
+          ),
           _buildCropButton(),
           _buildVerticalDivider(),
           for (final color in paletteColors)

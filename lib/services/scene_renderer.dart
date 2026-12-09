@@ -55,6 +55,9 @@ class SceneRenderer {
         case AnnotationTool.stepCounter:
           _drawStepCounter(canvas, item);
           break;
+        case AnnotationTool.blur:
+          _drawBlur(canvas, image, imageRect, item);
+          break;
         case AnnotationTool.redaction:
           // Apply last so the mask remains opaque above all other annotations.
           break;
@@ -82,6 +85,42 @@ class SceneRenderer {
           ..blendMode = BlendMode.src,
       );
     }
+  }
+
+  static void _drawBlur(
+    Canvas canvas,
+    ui.Image image,
+    Rect imageRect,
+    AnnotationItem item,
+  ) {
+    final rect = item.boundingRect.intersect(imageRect);
+    if (rect.isEmpty) return;
+
+    final pixelRect = Rect.fromLTRB(
+      rect.left.floorToDouble(),
+      rect.top.floorToDouble(),
+      rect.right.ceilToDouble(),
+      rect.bottom.ceilToDouble(),
+    );
+    final sigma = item.blurSigma;
+    final paddedRect = pixelRect.inflate(sigma * 3).intersect(imageRect);
+    if (paddedRect.isEmpty) return;
+
+    canvas.save();
+    canvas.clipRect(pixelRect);
+    canvas.drawImageRect(
+      image,
+      paddedRect,
+      paddedRect,
+      Paint()
+        ..filterQuality = FilterQuality.high
+        ..imageFilter = ui.ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: ui.TileMode.clamp,
+        ),
+    );
+    canvas.restore();
   }
 
   static void _drawFreehand(

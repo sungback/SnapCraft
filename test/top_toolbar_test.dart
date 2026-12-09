@@ -112,12 +112,32 @@ void main() {
       onSelectTool: (tool) => selected = tool,
     );
     expect(find.text('모자이크'), findsNothing);
-    expect(find.byIcon(Icons.blur_on_rounded), findsNothing);
     expect(find.text('보안 가림'), findsOneWidget);
     await tester.ensureVisible(find.text('보안 가림'));
     await tester.tap(find.text('보안 가림'));
     await tester.pumpAndSettle();
     expect(selected, AnnotationTool.redaction);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('blur tool is selectable next to security redaction at minimum width', (
+    tester,
+  ) async {
+    AnnotationTool? selected;
+    await pumpToolbar(
+      tester,
+      hasCapture: true,
+      onSelectTool: (tool) => selected = tool,
+    );
+    expect(find.text('블러'), findsOneWidget);
+    expect(find.byIcon(Icons.blur_on_rounded), findsOneWidget);
+    final redactionRect = tester.getRect(find.text('보안 가림'));
+    final blurRect = tester.getRect(find.text('블러'));
+    expect(blurRect.left, greaterThan(redactionRect.right));
+    await tester.ensureVisible(find.text('블러'));
+    await tester.tap(find.text('블러'));
+    await tester.pumpAndSettle();
+    expect(selected, AnnotationTool.blur);
     expect(tester.takeException(), isNull);
   });
 

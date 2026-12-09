@@ -10,7 +10,8 @@ enum AnnotationTool {
   arrow('화살표', '방향 지시 화살표'),
   text('텍스트', '클릭한 위치에 텍스트 삽입'),
   stepCounter('번호', '클릭한 위치에 순차적 번호(①, ②, ③) 스탬프 삽입'),
-  redaction('보안 가림', '드래그한 영역을 불투명 검정색으로 가리고 자동 복사 (색상·굵기 무관)');
+  redaction('보안 가림', '드래그한 영역을 불투명 검정색으로 가리고 자동 복사 (색상·굵기 무관)'),
+  blur('블러', '드래그한 영역을 흐리게 처리하고 자동 복사 (굵기로 강도 조절)');
 
   final String label;
   final String tooltip;
@@ -76,7 +77,7 @@ class AnnotationItem {
     );
   }
 
-  /// 사각형/보안 가림용 시작점~끝점 Rect 반환
+  /// 사각형/보안 가림/블러용 시작점~끝점 Rect 반환
   Rect get boundingRect {
     if (points.isEmpty) return Rect.zero;
     if (points.length == 1) {
@@ -90,6 +91,9 @@ class AnnotationItem {
 
   /// 텍스트 주석 폰트 크기(원본 이미지 좌표계, 렌더링/히트테스트 공용)
   double get textFontSize => (strokeWidth * 4.5).clamp(16.0, 56.0);
+
+  /// 블러 강도(sigma, 원본 이미지 좌표계, 렌더링 공용)
+  double get blurSigma => (strokeWidth * 2.2).clamp(6.0, 28.0);
 
   /// 선택 하이라이트 및 히트 테스트용 바운딩 박스(원본 이미지 좌표계)
   Rect get hitBounds {
@@ -114,6 +118,7 @@ class AnnotationItem {
         return Rect.fromLTWH(origin.dx - 8, origin.dy - 8, width, height);
       case AnnotationTool.rectangle:
       case AnnotationTool.redaction:
+      case AnnotationTool.blur:
         return boundingRect.inflate(strokeWidth / 2 + 8);
       case AnnotationTool.select:
       case AnnotationTool.pen:
@@ -151,6 +156,7 @@ class AnnotationItem {
         return hitBounds.inflate(tolerance).contains(imagePoint);
       case AnnotationTool.rectangle:
       case AnnotationTool.redaction:
+      case AnnotationTool.blur:
         return boundingRect.inflate(tolerance).contains(imagePoint);
       case AnnotationTool.arrow:
         if (points.length == 1) {

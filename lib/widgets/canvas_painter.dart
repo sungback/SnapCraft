@@ -61,6 +61,25 @@ class CaptureCanvasPainter extends CustomPainter {
       activeAnnotation: activeAnnotation,
     );
 
+    if (!isCropping && activeAnnotation?.tool == AnnotationTool.blur) {
+      final imageRect = Rect.fromLTWH(
+        0,
+        0,
+        captureItem.width.toDouble(),
+        captureItem.height.toDouble(),
+      );
+      final previewRect = activeAnnotation!.boundingRect.intersect(imageRect);
+      if (!previewRect.isEmpty) {
+        canvas.drawRect(
+          previewRect,
+          Paint()
+            ..color = const Color(0xFF60A5FA).withValues(alpha: 0.85)
+            ..strokeWidth = 1.5 / scale
+            ..style = PaintingStyle.stroke,
+        );
+      }
+    }
+
     // 3. 선택된 주석 주변에 파란색 테두리와 네 모서리 핸들을 그립니다.
     if (!isCropping && selectedAnnotationId != null) {
       _paintSelectionBox(canvas, renderedAnnotations);

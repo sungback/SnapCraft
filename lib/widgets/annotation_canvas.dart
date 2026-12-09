@@ -177,7 +177,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
   }
 
   /// 드래그 진행 처리:
-  /// 펜/형광펜은 모든 경유점을 누적하고, 사각형·화살표·보안 가림은 시작점과 현재 끝점만 유지합니다.
+  /// 펜/형광펜은 모든 경유점을 누적하고, 사각형·화살표·보안 가림·블러는 시작점과 현재 끝점만 유지합니다.
   void _handlePanUpdate(
     DragUpdateDetails details,
     CanvasViewportTransform viewport,
@@ -326,6 +326,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
       case AnnotationTool.rectangle:
       case AnnotationTool.arrow:
       case AnnotationTool.redaction:
+      case AnnotationTool.blur:
         return SystemMouseCursors.precise;
     }
   }
