@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/annotation.dart';
@@ -14,6 +15,7 @@ class CaptureCanvasPainter extends CustomPainter {
   final double scale;
   final bool isCropping;
   final Rect? cropRect;
+  final List<AnnotationItem> _annotationsSnapshot;
 
   CaptureCanvasPainter({
     required this.captureItem,
@@ -24,7 +26,9 @@ class CaptureCanvasPainter extends CustomPainter {
     required this.scale,
     this.isCropping = false,
     this.cropRect,
-  });
+  }) : _annotationsSnapshot = List<AnnotationItem>.unmodifiable(
+         captureItem.annotations,
+       );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -92,7 +96,7 @@ class CaptureCanvasPainter extends CustomPainter {
 
     canvas.restore();
 
-    // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
+    // 5. 이미지 외곽 테두리
     canvas.drawRect(
       scaledRect,
       Paint()
@@ -120,7 +124,6 @@ class CaptureCanvasPainter extends CustomPainter {
       ..color = const Color(0xFF3B82F6)
       ..strokeWidth = 2.0 / scale
       ..style = PaintingStyle.stroke;
-    // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
     canvas.drawRect(bounds, selectPaint);
 
     final handleSize = 6.0 / scale;
@@ -138,10 +141,8 @@ class CaptureCanvasPainter extends CustomPainter {
         width: handleSize,
         height: handleSize,
       );
-      // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
-    canvas.drawRect(handleRect, handlePaint);
-      // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
-    canvas.drawRect(handleRect, selectPaint);
+      canvas.drawRect(handleRect, handlePaint);
+      canvas.drawRect(handleRect, selectPaint);
     }
   }
 
@@ -169,7 +170,6 @@ class CaptureCanvasPainter extends CustomPainter {
       ..color = const Color(0xFF3B82F6)
       ..strokeWidth = 2.0 / scale
       ..style = PaintingStyle.stroke;
-    // 1. 캔버스 배경 위 이미지 그림자(화면 좌표 기준)
     canvas.drawRect(clamped, borderPaint);
 
     final handleLength = 16.0 / scale;
@@ -222,5 +222,15 @@ class CaptureCanvasPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CaptureCanvasPainter oldDelegate) => true;
+  bool shouldRepaint(covariant CaptureCanvasPainter oldDelegate) {
+    return !identical(oldDelegate.captureItem, captureItem) ||
+        !listEquals(oldDelegate._annotationsSnapshot, _annotationsSnapshot) ||
+        !identical(oldDelegate.activeAnnotation, activeAnnotation) ||
+        !identical(oldDelegate.draggingPreview, draggingPreview) ||
+        oldDelegate.selectedAnnotationId != selectedAnnotationId ||
+        oldDelegate.imageOrigin != imageOrigin ||
+        oldDelegate.scale != scale ||
+        oldDelegate.isCropping != isCropping ||
+        oldDelegate.cropRect != cropRect;
+  }
 }

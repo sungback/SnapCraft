@@ -165,11 +165,17 @@ class WorkspaceController extends ChangeNotifier {
   void toggleHideWindowDuringCapture() {
     _hideWindowDuringCapture = !_hideWindowDuringCapture;
     _notify();
+    unawaited(
+      _exportSettings
+          .setHideWindowDuringCapture(_hideWindowDuringCapture)
+          .catchError((_) {}),
+    );
   }
 
   Future<void> loadExportSettings() async {
     try {
       await _exportSettings.load();
+      _hideWindowDuringCapture = _exportSettings.hideWindowDuringCapture;
     } catch (e) {
       _statusMessage = '저장 폴더 설정을 불러오지 못했습니다: $e';
     } finally {

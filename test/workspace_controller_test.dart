@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screen_capturer/screen_capturer.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snap_craft/controllers/workspace_controller.dart';
 import 'package:snap_craft/models/annotation.dart';
 import 'package:snap_craft/models/capture_item.dart';
@@ -317,6 +318,23 @@ void main() {
       }
 
       expect(item.undoStack.length, CaptureItem.maxUndoSteps);
+    });
+
+    test('toggleHideWindowDuringCapture 설정이 저장되고 새 컨트롤러에서 복원된다', () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = WorkspaceController();
+      addTearDown(controller.dispose);
+      await controller.loadExportSettings();
+      expect(controller.hideWindowDuringCapture, isTrue);
+
+      controller.toggleHideWindowDuringCapture();
+      expect(controller.hideWindowDuringCapture, isFalse);
+      await Future<void>.delayed(Duration.zero);
+
+      final restored = WorkspaceController();
+      addTearDown(restored.dispose);
+      await restored.loadExportSettings();
+      expect(restored.hideWindowDuringCapture, isFalse);
     });
   });
 }

@@ -127,4 +127,22 @@ void main() {
     await expectLater(failing.setAutoSave(false), throwsStateError);
     expect(failing.autoSave, isTrue);
   });
+
+  test('hideWindowDuringCapture defaults to true and persists across load', () async {
+    final settings = ExportSettingsService();
+    await settings.load();
+    expect(settings.hideWindowDuringCapture, isTrue);
+
+    await settings.setHideWindowDuringCapture(false);
+    expect(settings.hideWindowDuringCapture, isFalse);
+
+    final restored = ExportSettingsService();
+    await restored.load();
+    expect(restored.hideWindowDuringCapture, isFalse);
+
+    await restored.setHideWindowDuringCapture(true);
+    final restoredAgain = ExportSettingsService();
+    await restoredAgain.load();
+    expect(restoredAgain.hideWindowDuringCapture, isTrue);
+  });
 }
