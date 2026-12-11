@@ -49,6 +49,7 @@ Future<void> main(List<String> args) async {
     await windowManager.setMinimizable(true);
     await windowManager.setMaximizable(true);
     await windowManager.setClosable(true);
+    await windowManager.setPreventClose(true);
     if (!startMinimized) {
       await windowManager.show();
       await windowManager.focus();
@@ -97,6 +98,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
   late final UpdateCoordinator _updateCoordinator;
 
   bool _isPinned = false;
+  bool _isTogglingPin = false;
   Size? _savedWindowSize;
   Offset? _savedWindowPosition;
 
@@ -128,6 +130,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       if (TrayService.instance.closeToTray) {
         await windowManager.hide();
       } else {
+        TrayService.instance.dispose();
         exit(0);
       }
     }
@@ -149,14 +152,18 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     unawaited(ExportService.instance.cleanStaleFiles());
     unawaited(UpdateService.instance.cleanStaleUpdateFiles());
     await StartupService.instance.init();
+    if (!mounted) return;
     await HotkeyService.instance.initialize((mode) {
       _controller.triggerCapture(mode);
     });
+    if (!mounted) return;
     await TrayService.instance.init(
       onShowWindow: _showAppWindow,
       onTriggerCapture: (mode) => _controller.triggerCapture(mode),
     );
+    if (!mounted) return;
     await _updateCoordinator.init();
+    if (!mounted) return;
 
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -245,36 +252,47 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
   /// 켜기 전에 현재 창 크기와 위치를 기억해 두었다가, 해제할 때 원래대로 되돌립니다.
   Future<void> _togglePinMode() async {
     final current = _controller.selectedItem;
-    if (current == null) return;
+    if (current == null || _isTogglingPin) return;
+    _isTogglingPin = true;
 
-    if (_isPinned) {
-      await windowManager.setAlwaysOnTop(false);
-      if (_savedWindowSize != null) {
-        await windowManager.setSize(_savedWindowSize!);
+    try {
+      if (_isPinned) {
+        await windowManager.setAlwaysOnTop(false);
+        await windowManager.setMinimumSize(const Size(880, 580));
+        if (_savedWindowSize != null) {
+          await windowManager.setSize(_savedWindowSize!);
+        }
+        if (_savedWindowPosition != null) {
+          await windowManager.setPosition(_savedWindowPosition!);
+        }
+        if (!mounted) return;
+        setState(() {
+          _isPinned = false;
+        });
+        _controller.setStatusMessage('핀 고정 모드가 해제되었습니다.');
+      } else {
+        try {
+          _savedWindowSize = await windowManager.getSize();
+          _savedWindowPosition = await windowManager.getPosition();
+        } catch (_) {}
+
+        const targetW = 420.0;
+        final ratio = current.height > 0 && current.width > 0
+            ? current.height / current.width
+            : 1.0;
+        final targetH = (targetW * ratio).clamp(200.0, 600.0) + 48.0;
+
+        await windowManager.setMinimumSize(const Size(240, 180));
+        await windowManager.setAlwaysOnTop(true);
+        await windowManager.setSize(Size(targetW, targetH));
+        if (!mounted) return;
+        setState(() {
+          _isPinned = true;
+        });
+        _controller.setStatusMessage('화면 핀 고정 모드 (항상 최상단)');
       }
-      if (_savedWindowPosition != null) {
-        await windowManager.setPosition(_savedWindowPosition!);
-      }
-      setState(() {
-        _isPinned = false;
-      });
-      _controller.setStatusMessage('핀 고정 모드가 해제되었습니다.');
-    } else {
-      try {
-        _savedWindowSize = await windowManager.getSize();
-        _savedWindowPosition = await windowManager.getPosition();
-      } catch (_) {}
-
-      const targetW = 420.0;
-      final ratio = current.height / current.width;
-      final targetH = (targetW * ratio).clamp(200.0, 600.0) + 48.0;
-
-      await windowManager.setAlwaysOnTop(true);
-      await windowManager.setSize(Size(targetW, targetH));
-      setState(() {
-        _isPinned = true;
-      });
-      _controller.setStatusMessage('화면 핀 고정 모드 (항상 최상단)');
+    } finally {
+      _isTogglingPin = false;
     }
   }
 
@@ -332,6 +350,10 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
             selectedColor: _controller.selectedColor,
             strokeWidth: _controller.strokeWidth,
             onAddAnnotation: _controller.addAnnotation,
+            selectedAnnotationId: _controller.selectedAnnotationId,
+            onSelectAnnotation: _controller.selectAnnotation,
+            onUpdateAnnotation: _controller.updateAnnotation,
+            onDeleteAnnotation: _controller.deleteSelectedAnnotation,
             onUnpin: _togglePinMode,
           );
         }

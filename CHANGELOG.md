@@ -2,6 +2,14 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.42
+- 안정성·보안·플랫폼 호환성 일괄 개선:
+  - Windows OCR 경로 역슬래시 정규화, 환경변수 전달(스마트 따옴표/인젝션 방지) 및 타임아웃 적용, 스냅샷 기반 OCR 경쟁 조건 해소
+  - 자동 업데이트 보안·안정성 강화: 외부 URL 스킴 검증 및 `rundll32` 실행 전환, Windows Zip Slip 검증 및 설치 폴더 화이트리스트 보완, HTTP 응답 타임아웃 추가, macOS 백업 번들 중복 인덱싱 방지 및 키체인 재서명 폴백
+  - 창 닫기 트레이 숨김(`setPreventClose(true)`), 핀 모드 최소 창 크기 전환, 종료 시 트레이 아이콘 정리, 단축키 부분 등록 실패 격리·롤백 적용
+  - 캔버스·위젯 버그 수정: 크롭 1px 반올림·재진입·도구 전환 처리, 선택 클릭 시 불필요한 Undo 스냅샷 방지, 스텝 카운터 최대값+1 부여, 한글 텍스트 `hitTest` 보정, `TextPainter` 리소스 해제, 다이얼로그 생명주기(`PopScope`, `TextEditingController`, `mounted` 체크) 보강
+  - macOS Vision OCR `FlutterResult` 이중 호출 방지 및 Finder 파일 경로 해석 개선, Windows 창 선택기 재진입·GDI/클립보드 재시도·`WM_FONTCHANGE` 널 체크 보강
+
 ## v1.0.41
 - `CaptureCanvasPainter.shouldRepaint`를 상태 비교 기반으로 최적화해 불필요한 전체 캔버스 리페인트 제거
 - '캡쳐 시 앱 창 자동 숨김' 설정을 `SharedPreferences`에 영속화하여 앱 재시작 후에도 유지되도록 개선

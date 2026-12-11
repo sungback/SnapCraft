@@ -96,15 +96,20 @@ class UpdateService {
       final uri = Uri.parse(
         'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest',
       );
-      final request = await client.getUrl(uri);
+      final request = await client
+          .getUrl(uri)
+          .timeout(const Duration(seconds: 15));
       request.headers.set(HttpHeaders.userAgentHeader, 'SnapCraft-Updater');
       request.headers.set(
         HttpHeaders.acceptHeader,
         'application/vnd.github+json',
       );
 
-      final response = await request.close();
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
       if (response.statusCode == 404) {
+        await response.drain<void>();
         // 아직 게시된 GitHub Release가 없는 경우
         final info = ReleaseInfo(
           currentVersion: currentVer,
@@ -123,10 +128,14 @@ class UpdateService {
       }
 
       if (response.statusCode != 200) {
+        await response.drain<void>();
         return null;
       }
 
-      final body = await response.transform(utf8.decoder).join();
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 30));
       final json = jsonDecode(body) as Map<String, dynamic>;
       final info = UpdateReleaseParser.parseReleaseJson(
         json,
@@ -142,7 +151,7 @@ class UpdateService {
     } catch (_) {
       return null;
     } finally {
-      client.close();
+      client.close(force: true);
     }
   }
 
@@ -260,10 +269,15 @@ class UpdateService {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20);
     try {
-      final request = await client.getUrl(Uri.parse(url));
+      final request = await client
+          .getUrl(Uri.parse(url))
+          .timeout(const Duration(seconds: 20));
       request.headers.set(HttpHeaders.userAgentHeader, 'SnapCraft-Updater');
-      final response = await request.close();
+      final response = await request.close().timeout(
+        const Duration(seconds: 60),
+      );
       if (response.statusCode != 200) {
+        await response.drain<void>();
         throw HttpException('다운로드 실패 (HTTP ${response.statusCode})');
       }
 
@@ -293,7 +307,7 @@ class UpdateService {
         throw const FormatException('업데이트 다운로드가 완전하지 않습니다.');
       }
     } finally {
-      client.close();
+      client.close(force: true);
     }
   }
 
@@ -312,15 +326,23 @@ class UpdateService {
       ..connectionTimeout = const Duration(seconds: 20);
     final String sums;
     try {
-      final request = await client.getUrl(Uri.parse(checksumUrl));
+      final request = await client
+          .getUrl(Uri.parse(checksumUrl))
+          .timeout(const Duration(seconds: 20));
       request.headers.set(HttpHeaders.userAgentHeader, 'SnapCraft-Updater');
-      final response = await request.close();
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
       if (response.statusCode != 200) {
+        await response.drain<void>();
         throw HttpException('체크섬 다운로드 실패 (HTTP ${response.statusCode})');
       }
-      sums = await response.transform(utf8.decoder).join();
+      sums = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 30));
     } finally {
-      client.close();
+      client.close(force: true);
     }
 
     final expected = parseChecksum(sums, assetName);
@@ -338,12 +360,16 @@ class UpdateService {
   Future<String> _sha256Of(String path) async {
     final ProcessResult result;
     if (Platform.isWindows) {
-      result = await Process.run('powershell', [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        "(Get-FileHash -Algorithm SHA256 -LiteralPath '${path.replaceAll("'", "''")}').Hash",
-      ]);
+      result = await Process.run(
+        'powershell',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          r'(Get-FileHash -Algorithm SHA256 -LiteralPath $env:SNAPCRAFT_HASH_PATH).Hash',
+        ],
+        environment: {'SNAPCRAFT_HASH_PATH': path},
+      );
     } else {
       result = await Process.run('/usr/bin/shasum', ['-a', '256', path]);
     }
@@ -362,14 +388,32 @@ class UpdateService {
   static String? parseChecksum(String sums, String assetName) =>
       UpdateReleaseParser.parseChecksum(sums, assetName);
 
+  @visibleForTesting
+  static bool isAllowedExternalUrl(String url) {
+    if (url.isEmpty ||
+        url.contains('\r') ||
+        url.contains('\n') ||
+        url.contains('\x00')) {
+      return false;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return false;
+    final scheme = uri.scheme.toLowerCase();
+    return scheme == 'https' || scheme == 'http';
+  }
+
   /// 브라우저로 지정된 URL을 엽니다. 열지 못하면 false를 반환합니다.
   Future<bool> openUrl(String url) async {
+    if (!isAllowedExternalUrl(url)) return false;
     try {
       final ProcessResult result;
       if (Platform.isMacOS) {
         result = await Process.run('open', [url]);
       } else if (Platform.isWindows) {
-        result = await Process.run('cmd', ['/c', 'start', '', url]);
+        result = await Process.run('rundll32.exe', [
+          'url.dll,FileProtocolHandler',
+          url,
+        ]);
       } else if (Platform.isLinux) {
         result = await Process.run('xdg-open', [url]);
       } else {

@@ -182,6 +182,7 @@ class TrayService {
         _onShowWindow?.call();
         break;
       case 'quit':
+        dispose();
         exit(0);
     }
   }

@@ -51,6 +51,8 @@ class WorkspaceController extends ChangeNotifier {
 
   bool _isOcrRunning = false;
   bool _isCapturing = false;
+  bool _isApplyingCrop = false;
+  bool _isOpeningFile = false;
   bool _exportSettingsLoading = true;
   bool _exportBusy = false;
   bool _hideWindowDuringCapture = true;
@@ -135,6 +137,10 @@ class WorkspaceController extends ChangeNotifier {
 
   void selectTool(AnnotationTool tool) {
     _selectedTool = tool;
+    if (_isCropping) {
+      _isCropping = false;
+      _cropRect = null;
+    }
     if (tool != AnnotationTool.select) {
       _selectedAnnotationId = null;
     }
@@ -257,14 +263,15 @@ class WorkspaceController extends ChangeNotifier {
 
   /// 사용자가 고른 외부 이미지 파일을 불러와 새 작업 항목으로 추가합니다.
   Future<void> openImageFile() async {
-    if (_isCapturing) return;
+    if (_isCapturing || _isOpeningFile) return;
+    _isOpeningFile = true;
     try {
       if (Platform.isMacOS) await FilePicker.skipEntitlementsChecks();
       final result = await FilePicker.pickFiles(
         dialogTitle: '이미지 파일 열기',
         type: FileType.image,
       );
-      final path = result?.files.single.path;
+      final path = result?.files.firstOrNull?.path;
       if (path == null || path.isEmpty || _disposed) return;
 
       final item = await _captureService.createFromFile(path);
@@ -291,6 +298,8 @@ class WorkspaceController extends ChangeNotifier {
         _statusMessage = '이미지 열기 실패: $e';
         _notify();
       }
+    } finally {
+      _isOpeningFile = false;
     }
   }
 
@@ -352,6 +361,8 @@ class WorkspaceController extends ChangeNotifier {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
     } else if (annotation.tool == AnnotationTool.blur) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.blur));
+    } else {
+      _clipboardRequest++;
     }
   }
 
@@ -360,6 +371,7 @@ class WorkspaceController extends ChangeNotifier {
     if (current == null) return;
     final idx = current.annotations.indexWhere((a) => a.id == updated.id);
     if (idx == -1) return;
+    _clipboardRequest++;
     current.pushUndoSnapshot('${updated.tool.label} 이동');
     current.annotations[idx] = updated;
     _selectedAnnotationId = updated.id;
@@ -447,29 +459,33 @@ class WorkspaceController extends ChangeNotifier {
   Future<void> applyCrop() async {
     final current = _selectedItem;
     final cropRect = _cropRect;
-    if (current == null || cropRect == null || !_isCropping) return;
+    if (current == null || cropRect == null || !_isCropping || _isApplyingCrop) {
+      return;
+    }
     if (cropRect.width < 10 || cropRect.height < 10) {
       _statusMessage = '자르기 영역이 너무 작습니다 (최소 10x10 px).';
       _notify();
       return;
     }
 
+    _isApplyingCrop = true;
     try {
       final cropped = await _exportService.cropCapture(
         item: current,
         cropRect: cropRect,
       );
-      if (_disposed) {
+      if (_disposed || _selectedItem?.id != current.id) {
         _disposeOrphanCapture(cropped);
         return;
       }
 
       final idx = _history.indexWhere((e) => e.id == current.id);
-      if (idx != -1) {
-        _history[idx] = cropped;
-      } else {
-        _history.insert(0, cropped);
+      if (idx == -1) {
+        _disposeOrphanCapture(cropped);
+        return;
       }
+      _history[idx] = cropped;
+      _trimHistory();
       _selectedItem = cropped;
       _selectedAnnotationId = null;
       _isCropping = false;
@@ -484,6 +500,8 @@ class WorkspaceController extends ChangeNotifier {
         _statusMessage = '자르기 실패: $e';
         _notify();
       }
+    } finally {
+      _isApplyingCrop = false;
     }
   }
 

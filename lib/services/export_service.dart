@@ -83,10 +83,16 @@ class ExportService {
       throw ArgumentError('자르기 영역이 너무 작습니다 (최소 10x10 px 필요).');
     }
 
-    final cropLeft = clampedRect.left.round();
-    final cropTop = clampedRect.top.round();
-    final cropWidth = clampedRect.width.round();
-    final cropHeight = clampedRect.height.round();
+    final cropLeft = clampedRect.left.round().clamp(0, item.width - 1);
+    final cropTop = clampedRect.top.round().clamp(0, item.height - 1);
+    final cropWidth = (clampedRect.right.round() - cropLeft).clamp(
+      1,
+      item.width - cropLeft,
+    );
+    final cropHeight = (clampedRect.bottom.round() - cropTop).clamp(
+      1,
+      item.height - cropTop,
+    );
 
     final image = item.decodedImage.clone();
     final recorder = ui.PictureRecorder();
@@ -356,7 +362,7 @@ class ExportService {
         ? savePath
         : '$savePath.png';
     final file = File(finalPath);
-    await file.writeAsBytes(pngBytes);
+    await file.writeAsBytes(pngBytes, flush: true);
     return finalPath;
   }
 

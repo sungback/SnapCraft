@@ -59,12 +59,39 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
   double _zoom = 1.0;
   Offset _panOffset = Offset.zero;
 
+  void _resetTransientInteractionState() {
+    if (_activeDraft == null &&
+        _draggingAnnotationOriginal == null &&
+        _draggingAnnotationPreview == null &&
+        _dragStartImagePoint == null &&
+        !_isPanningCanvas &&
+        _cropStartPoint == null) {
+      return;
+    }
+    setState(() {
+      _activeDraft = null;
+      _draggingAnnotationOriginal = null;
+      _draggingAnnotationPreview = null;
+      _dragStartImagePoint = null;
+      _isPanningCanvas = false;
+      _cropStartPoint = null;
+    });
+  }
+
   @override
   void didUpdateWidget(covariant AnnotationCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.captureItem.id != widget.captureItem.id) {
       _zoom = 1.0;
       _panOffset = Offset.zero;
+      _activeDraft = null;
+      _draggingAnnotationOriginal = null;
+      _draggingAnnotationPreview = null;
+      _dragStartImagePoint = null;
+      _isPanningCanvas = false;
+      _cropStartPoint = null;
+    } else if (oldWidget.selectedTool != widget.selectedTool ||
+        oldWidget.isCropping != widget.isCropping) {
       _activeDraft = null;
       _draggingAnnotationOriginal = null;
       _draggingAnnotationPreview = null;
@@ -237,7 +264,12 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
         _dragStartImagePoint = null;
         _isPanningCanvas = false;
       });
-      if (preview != null && original != null) {
+      if (preview != null &&
+          original != null &&
+          !identical(preview, original) &&
+          preview.points.isNotEmpty &&
+          original.points.isNotEmpty &&
+          preview.points.first != original.points.first) {
         widget.onUpdateAnnotation?.call(preview);
       }
       return;
@@ -271,9 +303,13 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     if (widget.selectedTool == AnnotationTool.stepCounter) {
       final effectiveStroke =
           widget.strokeWidth / viewport.scale.clamp(0.25, 1.5);
-      final count = widget.captureItem.annotations
-          .where((a) => a.tool == AnnotationTool.stepCounter)
-          .length;
+      var maxStep = 0;
+      for (final ann in widget.captureItem.annotations) {
+        if (ann.tool == AnnotationTool.stepCounter) {
+          final parsed = int.tryParse(ann.text ?? '') ?? 0;
+          if (parsed > maxStep) maxStep = parsed;
+        }
+      }
 
       widget.onAddAnnotation(
         AnnotationItem(
@@ -282,7 +318,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
           color: widget.selectedColor,
           strokeWidth: effectiveStroke,
           points: [imagePt],
-          text: '${count + 1}',
+          text: '${maxStep + 1}',
         ),
       );
       return;
@@ -344,6 +380,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
                 if (event is! PointerScrollEvent) return;
                 final keys = HardwareKeyboard.instance;
                 if (keys.isControlPressed || keys.isMetaPressed) {
+                  if (event.scrollDelta.dy == 0) return;
                   final factor = event.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12;
                   _setZoom(
                     _zoom * factor,
@@ -367,6 +404,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
                   onPanStart: (d) => _handlePanStart(d, viewport),
                   onPanUpdate: (d) => _handlePanUpdate(d, viewport),
                   onPanEnd: _handlePanEnd,
+                  onPanCancel: _resetTransientInteractionState,
                   child: ClipRect(
                     child: CustomPaint(
                       size: Size(constraints.maxWidth, constraints.maxHeight),

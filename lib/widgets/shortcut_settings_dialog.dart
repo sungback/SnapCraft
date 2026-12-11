@@ -162,8 +162,14 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
               subtitle: '닫기(X) 버튼 클릭 시 앱이 종료되지 않고 메뉴바에 상주합니다.',
               value: TrayService.instance.closeToTray,
               onChanged: (val) async {
-                await TrayService.instance.setCloseToTray(val);
-                setState(() {});
+                try {
+                  await TrayService.instance.setCloseToTray(val);
+                  if (!mounted) return;
+                  setState(() => _errorMessage = null);
+                } catch (e) {
+                  if (!mounted) return;
+                  setState(() => _errorMessage = '$e');
+                }
               },
             ),
             const SizedBox(height: 10),
@@ -213,6 +219,7 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
                     ),
                     const SizedBox(height: 10),
                     HotKeyRecorder(
+                      key: ValueKey(_recordingMode),
                       initalHotKey: _recordedHotKey,
                       onHotKeyRecorded: (hotKey) {
                         setState(() {

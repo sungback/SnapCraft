@@ -22,6 +22,7 @@ class CanvasViewportTransform {
   });
 
   double get baseScale {
+    if (imageWidth <= 0 || imageHeight <= 0) return 1.0;
     final availW = math.max(100.0, viewportSize.width - 40);
     final availH = math.max(100.0, viewportSize.height - 40);
     return math.min(availW / imageWidth, availH / imageHeight);
@@ -51,6 +52,7 @@ class CanvasViewportTransform {
   }
 
   Offset toImageCoordinates(Offset localPosition) {
+    if (imageWidth <= 0 || imageHeight <= 0 || scale <= 0) return Offset.zero;
     final origin = imageOrigin;
     final x = ((localPosition.dx - origin.dx) / scale).clamp(
       0.0,

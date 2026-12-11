@@ -102,6 +102,9 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
             controller: _controller,
             maxLines: null,
             expands: true,
+            onChanged: (_) => setState(() {
+              _copied = false;
+            }),
             style: const TextStyle(
               fontSize: 13.5,
               height: 1.5,

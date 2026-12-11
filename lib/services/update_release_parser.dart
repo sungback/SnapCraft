@@ -57,6 +57,13 @@ class UpdateReleaseParser {
         .toList();
   }
 
+  static String _extractPreRelease(String version) {
+    final normalized = normalizeVersion(version);
+    final dashIndex = normalized.indexOf('-');
+    if (dashIndex == -1 || dashIndex == normalized.length - 1) return '';
+    return normalized.substring(dashIndex + 1);
+  }
+
   /// 두 시맨틱 버전 문자열(예: 1.0.0 vs 1.0.1)을 비교하여 latest가 더 최신이면 true를 반환합니다.
   static bool isNewerVersion(String current, String latest) {
     final currParts = _parseVersionParts(current);
@@ -70,6 +77,35 @@ class UpdateReleaseParser {
       final l = i < latestParts.length ? latestParts[i] : 0;
       if (l > c) return true;
       if (l < c) return false;
+    }
+
+    final currPre = _extractPreRelease(current);
+    final latestPre = _extractPreRelease(latest);
+    if (currPre.isEmpty && latestPre.isEmpty) return false;
+    if (currPre.isNotEmpty && latestPre.isEmpty) return true;
+    if (currPre.isEmpty && latestPre.isNotEmpty) return false;
+
+    final currIds = currPre.split('.');
+    final latestIds = latestPre.split('.');
+    final preLen = currIds.length > latestIds.length
+        ? currIds.length
+        : latestIds.length;
+    for (int i = 0; i < preLen; i++) {
+      if (i >= currIds.length) return true;
+      if (i >= latestIds.length) return false;
+      final cStr = currIds[i];
+      final lStr = latestIds[i];
+      final cNum = int.tryParse(cStr);
+      final lNum = int.tryParse(lStr);
+      if (cNum != null && lNum != null) {
+        if (lNum != cNum) return lNum > cNum;
+      } else if (cNum != null || lNum != null) {
+        // SemVer: numeric identifiers have lower precedence than non-numeric.
+        return lNum == null;
+      } else {
+        final cmp = lStr.compareTo(cStr);
+        if (cmp != 0) return cmp > 0;
+      }
     }
     return false;
   }

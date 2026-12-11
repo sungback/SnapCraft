@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -172,7 +174,10 @@ class CaptureCanvasPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     canvas.drawRect(clamped, borderPaint);
 
-    final handleLength = 16.0 / scale;
+    final handleLength = math.min(
+      16.0 / scale,
+      math.min(clamped.width, clamped.height) / 2,
+    );
     final handlePaint = Paint()
       ..color = Colors.white
       ..strokeWidth = 3.5 / scale

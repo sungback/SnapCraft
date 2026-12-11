@@ -37,9 +37,12 @@ class MacUpdateInstaller {
       throw Exception('압축 해제 실패: ${dittoResult.stderr}');
     }
 
-    // 압축 해제된 .app 번들 탐색
+    // 압축 해제된 .app 번들 탐색 (심볼릭 링크 제외)
     Directory? newAppBundle;
-    await for (final entity in extractDir.list(recursive: false)) {
+    await for (final entity in extractDir.list(
+      recursive: false,
+      followLinks: false,
+    )) {
       if (entity is Directory && entity.path.endsWith('.app')) {
         newAppBundle = entity;
         break;
@@ -56,9 +59,17 @@ class MacUpdateInstaller {
     await _verifyMacSignature(newAppBundle.path);
     await _verifySameTeam(newAppBundle.path);
 
-    // 로컬 키체인에 개발자 인증서가 있으면 TCC(화면 기록 권한) 유지를 위해 재서명 (없으면 배포본의 Ad-hoc 서명 유지)
-    onProgress(0.91, '화면 기록 권한(TCC) 유지를 위해 인증서 서명 확인 중...');
-    await _resignMacBundleForTcc(newAppBundle.path, updateDir);
+    // 배포본이 Ad-hoc 서명이고 로컬 키체인에 개발자 인증서가 있으면 TCC(화면 기록 권한) 유지를 위해 재서명한다.
+    // 이미 정식 팀 서명이 있거나 로컬 키체인 접근이 실패하면 배포본의 기존 유효 서명을 그대로 유지한다.
+    if (await _teamIdentifier(newAppBundle.path) == null) {
+      onProgress(0.91, '화면 기록 권한(TCC) 유지를 위해 인증서 서명 확인 중...');
+      try {
+        await _resignMacBundleForTcc(newAppBundle.path, updateDir);
+      } catch (e) {
+        debugPrint('TCC 재서명 건너뜀 (기존 서명 유지): $e');
+        await _verifyMacSignature(newAppBundle.path);
+      }
+    }
 
     // 현재 실행 중인 .app 경로 계산 (.../snap_craft.app/Contents/MacOS/snap_craft)
     final currentExe = File(Platform.resolvedExecutable);
@@ -73,7 +84,8 @@ class MacUpdateInstaller {
     final scriptFile = File('${updateDir.path}/install_update.sh');
     final targetApp = currentAppDir.path;
     final stagedApp = '$targetApp.snapcraft-new.app';
-    final backupApp = '$targetApp.snapcraft-previous.app';
+    // .app 확장자를 빼서 Spotlight/LaunchServices가 중복 번들로 인덱싱하지 않도록 한다.
+    final backupApp = '$targetApp.snapcraft-previous';
     // Stage beside the installed app so the final renames stay on one volume.
     if (await Directory(stagedApp).exists()) {
       await Directory(stagedApp).delete(recursive: true);

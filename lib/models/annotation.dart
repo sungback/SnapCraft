@@ -109,11 +109,15 @@ class AnnotationItem {
         final origin = points.first;
         final fontSize = textFontSize;
         final lines = (text ?? '').split('\n');
-        final maxChars = lines.fold<int>(
-          1,
-          (m, line) => math.max(m, line.length),
-        );
-        final width = math.max(60.0, maxChars * fontSize * 0.65) + 16;
+        var maxUnits = 1.0;
+        for (final line in lines) {
+          var units = 0.0;
+          for (final rune in line.runes) {
+            units += rune >= 0x1100 ? 1.02 : 0.65;
+          }
+          maxUnits = math.max(maxUnits, units);
+        }
+        final width = math.max(60.0, maxUnits * fontSize) + 16;
         final height = math.max(1, lines.length) * fontSize * 1.3 + 16;
         return Rect.fromLTWH(origin.dx - 8, origin.dy - 8, width, height);
       case AnnotationTool.rectangle:

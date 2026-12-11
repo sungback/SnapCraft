@@ -23,7 +23,7 @@ class MainFlutterWindow: NSWindow {
     clipboardChannel.setMethodCallHandler { call, result in
       if call.method == "currentFilePath" {
         let value = NSPasteboard.general.string(forType: .fileURL)
-        result(value.flatMap { URL(string: $0)?.path })
+        result(value.flatMap { (URL(string: $0) as NSURL?)?.filePathURL?.path ?? URL(string: $0)?.path })
       } else if call.method == "copyImageAndFile" {
         guard
           let args = call.arguments as? [String: Any],
@@ -77,34 +77,7 @@ class MainFlutterWindow: NSWindow {
           return
         }
 
-        let request = VNRecognizeTextRequest { request, error in
-          if let error = error {
-            DispatchQueue.main.async {
-              result(FlutterError(code: "OCR_FAILED", message: error.localizedDescription, details: nil))
-            }
-            return
-          }
-
-          guard let observations = request.results as? [VNRecognizedTextObservation] else {
-            DispatchQueue.main.async {
-              result("")
-            }
-            return
-          }
-
-          var recognizedStrings: [String] = []
-          for observation in observations {
-            if let topCandidate = observation.topCandidates(1).first {
-              recognizedStrings.append(topCandidate.string)
-            }
-          }
-
-          let fullText = recognizedStrings.joined(separator: "\n")
-          DispatchQueue.main.async {
-            result(fullText)
-          }
-        }
-
+        let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["ko-KR", "en-US"]
         request.usesLanguageCorrection = true
@@ -113,6 +86,17 @@ class MainFlutterWindow: NSWindow {
         DispatchQueue.global(qos: .userInitiated).async {
           do {
             try handler.perform([request])
+            let observations = request.results ?? []
+            var recognizedStrings: [String] = []
+            for observation in observations {
+              if let topCandidate = observation.topCandidates(1).first {
+                recognizedStrings.append(topCandidate.string)
+              }
+            }
+            let fullText = recognizedStrings.joined(separator: "\n")
+            DispatchQueue.main.async {
+              result(fullText)
+            }
           } catch {
             DispatchQueue.main.async {
               result(FlutterError(code: "OCR_ERROR", message: error.localizedDescription, details: nil))

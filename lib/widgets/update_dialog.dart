@@ -37,23 +37,36 @@ class _UpdateDialogState extends State<UpdateDialog> {
   }
 
   Future<void> _checkUpdate() async {
+    if (_isChecking || _isInstalling) return;
     setState(() {
       _isChecking = true;
       _errorMessage = null;
     });
 
-    final checkFn =
-        widget.checkForUpdateOverride ?? UpdateService.instance.checkForUpdate;
-    final info = await checkFn();
-    if (!mounted) return;
+    try {
+      final checkFn =
+          widget.checkForUpdateOverride ?? UpdateService.instance.checkForUpdate;
+      final info = await checkFn();
+      if (!mounted) return;
 
-    setState(() {
-      _isChecking = false;
-      _releaseInfo = info ?? _releaseInfo;
-      if (info == null) {
-        _errorMessage = 'GitHub 서버에서 버전 정보를 가져오지 못했습니다. 네트워크 연결을 확인해 주세요.';
+      setState(() {
+        _releaseInfo = info ?? _releaseInfo;
+        if (info == null) {
+          _errorMessage = 'GitHub 서버에서 버전 정보를 가져오지 못했습니다. 네트워크 연결을 확인해 주세요.';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = '업데이트 확인 중 오류가 발생했습니다: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isChecking = false;
+        });
       }
-    });
+    }
   }
 
   /// 업데이트를 내려받고 SHA256 검증을 거쳐 설치를 시작하며, 진행률 바 상태를 실시간 갱신합니다.
@@ -99,7 +112,9 @@ class _UpdateDialogState extends State<UpdateDialog> {
     final info = _releaseInfo;
     final hasUpdate = info?.hasUpdate ?? false;
 
-    return Dialog(
+    return PopScope(
+      canPop: !_isInstalling,
+      child: Dialog(
       backgroundColor: AppColors.dialogSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -257,6 +272,8 @@ class _UpdateDialogState extends State<UpdateDialog> {
                     ),
                   ),
                 ),
+              ],
+              if (_statusText.isNotEmpty && (_isInstalling || _errorMessage == null)) ...[
                 const SizedBox(height: 8),
                 Text(
                   _statusText,
@@ -349,6 +366,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

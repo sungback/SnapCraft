@@ -193,6 +193,16 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
         g_picker_state.done = true;
       }
       return 0;
+    case WM_CANCELMODE:
+      g_picker_state.selected_hwnd = nullptr;
+      g_picker_state.done = true;
+      return 0;
+    case WM_ACTIVATE:
+      if (LOWORD(wparam) == WA_INACTIVE) {
+        g_picker_state.selected_hwnd = nullptr;
+        g_picker_state.done = true;
+      }
+      return 0;
   }
   return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
@@ -200,6 +210,16 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wparam,
 }  // namespace
 
 HWND SelectWindowInteractively(HWND app_hwnd) {
+  static bool picker_active = false;
+  if (picker_active) {
+    return nullptr;
+  }
+  picker_active = true;
+  struct PickerActiveGuard {
+    bool& flag;
+    ~PickerActiveGuard() { flag = false; }
+  } active_guard{picker_active};
+
   HINSTANCE hinst = GetModuleHandle(nullptr);
 
   static bool classes_registered = false;
@@ -235,14 +255,22 @@ HWND SelectWindowInteractively(HWND app_hwnd) {
           WS_EX_NOACTIVATE,
       L"SnapCraftWindowPickerHighlight", L"", WS_POPUP, 0, 0, 0, 0, nullptr,
       nullptr, hinst, nullptr);
-  SetLayeredWindowAttributes(highlight_hwnd, RGB(0, 0, 0), 235,
-                             LWA_COLORKEY | LWA_ALPHA);
+  if (highlight_hwnd) {
+    SetLayeredWindowAttributes(highlight_hwnd, RGB(0, 0, 0), 235,
+                               LWA_COLORKEY | LWA_ALPHA);
+  }
   g_picker_state.highlight_hwnd = highlight_hwnd;
 
   HWND overlay_hwnd = CreateWindowExW(
       WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
       L"SnapCraftWindowPickerOverlay", L"", WS_POPUP | WS_VISIBLE, vx, vy, vw,
       vh, nullptr, nullptr, hinst, nullptr);
+  if (!overlay_hwnd) {
+    if (highlight_hwnd) {
+      DestroyWindow(highlight_hwnd);
+    }
+    return nullptr;
+  }
   SetLayeredWindowAttributes(overlay_hwnd, 0, 1, LWA_ALPHA);
   g_picker_state.overlay_hwnd = overlay_hwnd;
 
@@ -254,7 +282,14 @@ HWND SelectWindowInteractively(HWND app_hwnd) {
   UpdateHoveredHighlight(init_pt);
 
   MSG msg{};
-  while (!g_picker_state.done && GetMessageW(&msg, nullptr, 0, 0)) {
+  while (!g_picker_state.done) {
+    BOOL gm = GetMessageW(&msg, nullptr, 0, 0);
+    if (gm <= 0) {
+      if (gm == 0) {
+        PostQuitMessage(static_cast<int>(msg.wParam));
+      }
+      break;
+    }
     TranslateMessage(&msg);
     DispatchMessageW(&msg);
   }
@@ -333,20 +368,27 @@ bool CaptureSelectedWindowToPng(HWND target_hwnd,
   }
 
   HDC hdc_screen = GetDC(nullptr);
-  HDC hdc_mem = CreateCompatibleDC(hdc_screen);
-  HBITMAP hbitmap = CreateCompatibleBitmap(hdc_screen, width, height);
-  HGDIOBJ old_obj = SelectObject(hdc_mem, hbitmap);
-
-  BitBlt(hdc_mem, 0, 0, width, height, hdc_screen, left, top,
-         SRCCOPY | CAPTUREBLT);
-
-  SelectObject(hdc_mem, old_obj);
-  DeleteDC(hdc_mem);
-  ReleaseDC(nullptr, hdc_screen);
+  HDC hdc_mem = hdc_screen ? CreateCompatibleDC(hdc_screen) : nullptr;
+  HBITMAP hbitmap =
+      hdc_screen ? CreateCompatibleBitmap(hdc_screen, width, height) : nullptr;
+  bool blt_ok = false;
+  if (hdc_screen && hdc_mem && hbitmap) {
+    HGDIOBJ old_obj = SelectObject(hdc_mem, hbitmap);
+    blt_ok = BitBlt(hdc_mem, 0, 0, width, height, hdc_screen, left, top,
+                    SRCCOPY | CAPTUREBLT) != FALSE;
+    SelectObject(hdc_mem, old_obj);
+  }
+  if (hdc_mem) DeleteDC(hdc_mem);
+  if (hdc_screen) ReleaseDC(nullptr, hdc_screen);
 
   if (!was_topmost) {
     SetWindowPos(target_hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  }
+
+  if (!blt_ok || !hbitmap) {
+    if (hbitmap) DeleteObject(hbitmap);
+    return false;
   }
 
   CImage image;

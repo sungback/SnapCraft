@@ -84,19 +84,29 @@ class HotkeyService {
   Future<void> _registerAll() async {
     try {
       await hotKeyManager.unregisterAll();
-      for (final entry in _hotKeys.entries) {
-        final mode = entry.key;
-        final hotKey = entry.value;
+    } catch (error) {
+      throw StateError('단축키를 등록하지 못했습니다: $error');
+    }
+
+    final errors = <String>[];
+    for (final entry in _hotKeys.entries) {
+      final mode = entry.key;
+      final hotKey = entry.value;
+      try {
         await hotKeyManager.register(
           hotKey,
           keyDownHandler: (_) {
             _onTriggered?.call(mode);
           },
         );
+      } catch (error) {
+        errors.add('${mode.name}: $error');
       }
-    } catch (error) {
+    }
+
+    if (errors.isNotEmpty) {
       // 호출부가 사용자에게 알릴 수 있도록 다시 던진다. 시작 시에는 initialize가 삼킨다.
-      throw StateError('단축키를 등록하지 못했습니다: $error');
+      throw StateError('단축키를 등록하지 못했습니다: ${errors.join(', ')}');
     }
   }
 
@@ -114,14 +124,27 @@ class HotkeyService {
     await _registerAll();
   }
 
-  /// 특정 캡처 모드의 단축키를 변경해 저장한 뒤 전체 단축키를 다시 등록합니다.
+  /// 특정 캡처 모드의 단축키를 변경해 OS 등록을 확인한 뒤 저장합니다.
   Future<void> updateHotKey(CaptureMode mode, HotKey newHotKey) async {
+    final previous = _hotKeys[mode];
     final scopedHotKey = HotKey(
       key: newHotKey.key,
       modifiers: newHotKey.modifiers,
       scope: HotKeyScope.system,
     );
     _hotKeys[mode] = scopedHotKey;
+
+    try {
+      await _registerAll();
+    } catch (_) {
+      if (previous != null) {
+        _hotKeys[mode] = previous;
+        try {
+          await _registerAll();
+        } catch (_) {}
+      }
+      rethrow;
+    }
 
     final prefs = await SharedPreferences.getInstance();
     final prefKey = switch (mode) {
@@ -130,7 +153,6 @@ class HotkeyService {
       CaptureMode.window => _prefKeyWindow,
     };
     await prefs.setString(prefKey, jsonEncode(scopedHotKey.toJson()));
-    await _registerAll();
   }
 
   /// 사용자 지정 단축키를 모두 지우고 기본값으로 되돌립니다.

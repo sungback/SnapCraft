@@ -104,5 +104,19 @@ void main() {
 
       expect(info.hasUpdate, isFalse);
     });
+
+    test('isNewerVersion은 프리릴리즈에서 정식 버전 및 상위 프리릴리즈로의 업데이트를 감지한다', () {
+      expect(UpdateReleaseParser.isNewerVersion('1.2.0-beta.1', '1.2.0'), isTrue);
+      expect(UpdateReleaseParser.isNewerVersion('1.2.0', '1.2.0-rc.1'), isFalse);
+      expect(
+        UpdateReleaseParser.isNewerVersion('1.2.0-alpha.1', '1.2.0-beta.1'),
+        isTrue,
+      );
+      expect(
+        UpdateReleaseParser.isNewerVersion('1.2.0-beta.1', '1.2.0-beta.2'),
+        isTrue,
+      );
+      expect(UpdateReleaseParser.isNewerVersion('1.2.0', '1.2.0'), isFalse);
+    });
   });
 }

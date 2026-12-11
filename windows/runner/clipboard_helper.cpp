@@ -80,13 +80,26 @@ HGLOBAL CreateDibFromPngBytes(const std::vector<uint8_t>& png_bytes) {
   return h_dib;
 }
 
+bool OpenClipboardWithRetry(HWND owner, int max_attempts = 5,
+                            int delay_ms = 15) {
+  for (int i = 0; i < max_attempts; ++i) {
+    if (OpenClipboard(owner)) {
+      return true;
+    }
+    if (i + 1 < max_attempts) {
+      Sleep(delay_ms);
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
 std::optional<std::string> GetClipboardFirstFilePath() {
   if (!IsClipboardFormatAvailable(CF_HDROP)) {
     return std::nullopt;
   }
-  if (!OpenClipboard(nullptr)) {
+  if (!OpenClipboardWithRetry(nullptr)) {
     return std::nullopt;
   }
   std::optional<std::string> result;
@@ -167,7 +180,7 @@ bool CopyPngAndFileToClipboard(HWND owner,
     }
   }
 
-  if (!OpenClipboard(owner)) {
+  if (!OpenClipboardWithRetry(owner)) {
     if (h_dib) GlobalFree(h_dib);
     if (h_png) GlobalFree(h_png);
     if (h_drop) GlobalFree(h_drop);

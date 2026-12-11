@@ -7,20 +7,32 @@ import '../models/capture_item.dart';
 import 'export_service.dart';
 
 typedef ProcessRunner =
-    Future<ProcessResult> Function(String executable, List<String> arguments);
+    Future<ProcessResult> Function(
+      String executable,
+      List<String> arguments, {
+      Map<String, String>? environment,
+    });
 
 class OcrService {
   OcrService._();
   static final OcrService instance = OcrService._();
 
   static const MethodChannel _channel = MethodChannel('snap_craft/ocr');
+  static const String _windowsImagePathEnv = 'SNAPCRAFT_OCR_IMAGE_PATH';
 
   @visibleForTesting
-  static String buildWindowsOcrScript(String filePath) {
-    final escapedPath = filePath.replaceAll("'", "''");
+  static String normalizeWindowsPath(String filePath) =>
+      filePath.replaceAll('/', '\\');
+
+  @visibleForTesting
+  static String buildWindowsOcrScript() {
     return '''
 \$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+\$imagePath = \$env:$_windowsImagePathEnv
+if ([string]::IsNullOrWhiteSpace(\$imagePath)) {
+  throw 'OCR image path environment variable is missing.'
+}
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 \$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   \$_.Name -eq 'AsTask' -and \$_.GetParameters().Count -eq 1 -and \$_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
@@ -28,13 +40,15 @@ Add-Type -AssemblyName System.Runtime.WindowsRuntime
 function Await(\$WinRtTask, \$ResultType) {
   \$asTask = \$asTaskGeneric.MakeGenericMethod(\$ResultType)
   \$netTask = \$asTask.Invoke(\$null, @(\$WinRtTask))
-  \$netTask.Wait(-1) | Out-Null
+  if (-not \$netTask.Wait(30000)) {
+    throw 'Windows OCR timed out.'
+  }
   \$netTask.Result
 }
 \$null = [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
 \$null = [Windows.Graphics.Imaging.BitmapDecoder,Windows.Graphics.Imaging,ContentType=WindowsRuntime]
 \$null = [Windows.Media.Ocr.OcrEngine,Windows.Media.Ocr,ContentType=WindowsRuntime]
-\$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync('$escapedPath')) ([Windows.Storage.StorageFile])
+\$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync(\$imagePath)) ([Windows.Storage.StorageFile])
 \$stream = Await (\$file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
 \$bitmap = \$null
 try {
@@ -76,17 +90,26 @@ try {
   @visibleForTesting
   Future<String?> extractWindowsTextWithRunner(
     String filePath,
-    ProcessRunner runProcess,
-  ) async {
-    final script = buildWindowsOcrScript(filePath);
-    final result = await runProcess('powershell.exe', [
-      '-NoProfile',
-      '-NonInteractive',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-Command',
-      script,
-    ]);
+    ProcessRunner runProcess, {
+    Duration timeout = const Duration(seconds: 35),
+  }) async {
+    final normalizedPath = normalizeWindowsPath(filePath);
+    final script = buildWindowsOcrScript();
+    final result = await runProcess(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        script,
+      ],
+      environment: {_windowsImagePathEnv: normalizedPath},
+    ).timeout(
+      timeout,
+      onTimeout: () => throw StateError('Windows OCR 실행 시간이 초과되었습니다.'),
+    );
     if (result.exitCode != 0) {
       final err = (result.stderr ?? '').toString().trim();
       throw StateError(
@@ -97,28 +120,35 @@ try {
   }
 
   /// `CaptureItem`(현재 편집된 마크업 포함)에서 텍스트를 추출합니다.
-  /// 주석이 그려져 있으면 주석을 합친 임시 PNG를 만들어 분석한 뒤 `finally`에서 삭제합니다.
+  /// 주석이 그려져 있거나 원본 파일이 삭제될 수 있는 경우 임시 스냅샷 PNG를 만들어 분석한 뒤 `finally`에서 삭제합니다.
   Future<String?> recognizeText(CaptureItem item) async {
     String imagePathToUse = item.filePath;
-    File? tempAnnotatedFile;
+    File? tempOcrFile;
 
     try {
-      // 주석이 있는 경우 주석이 포함된 PNG를 임시 생성하여 OCR 분석
+      final tempDir = Directory.systemTemp;
+      final sep = Platform.pathSeparator;
       if (item.annotations.isNotEmpty) {
         final pngBytes = await ExportService.instance.renderAnnotatedPng(item);
-        final tempDir = Directory.systemTemp;
-        tempAnnotatedFile = File(
-          '${tempDir.path}/snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
+        tempOcrFile = File(
+          '${tempDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
         );
-        await tempAnnotatedFile.writeAsBytes(pngBytes, flush: true);
-        imagePathToUse = tempAnnotatedFile.path;
+        await tempOcrFile.writeAsBytes(pngBytes, flush: true);
+        imagePathToUse = tempOcrFile.path;
+      } else if (item.originalBytes.isNotEmpty) {
+        // 원본 항목이 OCR 도중 삭제/크롭되더라도 안전하게 읽을 수 있도록 스냅샷을 사용한다.
+        tempOcrFile = File(
+          '${tempDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
+        );
+        await tempOcrFile.writeAsBytes(item.originalBytes, flush: true);
+        imagePathToUse = tempOcrFile.path;
       }
 
       return await extractTextFromPath(imagePathToUse);
     } finally {
-      if (tempAnnotatedFile != null && await tempAnnotatedFile.exists()) {
+      if (tempOcrFile != null && await tempOcrFile.exists()) {
         try {
-          await tempAnnotatedFile.delete();
+          await tempOcrFile.delete();
         } catch (_) {}
       }
     }

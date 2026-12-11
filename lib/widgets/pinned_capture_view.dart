@@ -12,6 +12,10 @@ class PinnedCaptureView extends StatelessWidget {
   final Color selectedColor;
   final double strokeWidth;
   final ValueChanged<AnnotationItem> onAddAnnotation;
+  final String? selectedAnnotationId;
+  final ValueChanged<String?>? onSelectAnnotation;
+  final ValueChanged<AnnotationItem>? onUpdateAnnotation;
+  final ValueChanged<String>? onDeleteAnnotation;
   final VoidCallback onUnpin;
 
   const PinnedCaptureView({
@@ -21,6 +25,10 @@ class PinnedCaptureView extends StatelessWidget {
     required this.selectedColor,
     required this.strokeWidth,
     required this.onAddAnnotation,
+    this.selectedAnnotationId,
+    this.onSelectAnnotation,
+    this.onUpdateAnnotation,
+    this.onDeleteAnnotation,
     required this.onUnpin,
   });
 
@@ -42,15 +50,18 @@ class PinnedCaptureView extends StatelessWidget {
                   color: AppColors.accent,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  '핀 고정 (${captureItem.resolutionLabel})',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white70,
+                Expanded(
+                  child: Text(
+                    '핀 고정 (${captureItem.resolutionLabel})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white70,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 IconButton(
                   onPressed: onUnpin,
                   tooltip: '원래 크기로 복귀',
@@ -68,6 +79,10 @@ class PinnedCaptureView extends StatelessWidget {
               selectedColor: selectedColor,
               strokeWidth: strokeWidth,
               onAddAnnotation: onAddAnnotation,
+              selectedAnnotationId: selectedAnnotationId,
+              onSelectAnnotation: onSelectAnnotation,
+              onUpdateAnnotation: onUpdateAnnotation,
+              onDeleteAnnotation: onDeleteAnnotation,
             ),
           ),
         ],

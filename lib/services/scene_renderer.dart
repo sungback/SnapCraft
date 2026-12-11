@@ -238,21 +238,25 @@ class SceneRenderer {
     final textPainter = TextPainter(
       text: textSpan,
       textDirection: TextDirection.ltr,
-    )..layout();
-
-    final bgRect = Rect.fromLTWH(
-      position.dx - 8,
-      position.dy - 4,
-      textPainter.width + 16,
-      textPainter.height + 8,
     );
+    try {
+      textPainter.layout();
+      final bgRect = Rect.fromLTWH(
+        position.dx - 8,
+        position.dy - 4,
+        textPainter.width + 16,
+        textPainter.height + 8,
+      );
 
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bgRect, const Radius.circular(6)),
-      Paint()..color = Colors.black.withValues(alpha: 0.48),
-    );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bgRect, const Radius.circular(6)),
+        Paint()..color = Colors.black.withValues(alpha: 0.48),
+      );
 
-    textPainter.paint(canvas, position);
+      textPainter.paint(canvas, position);
+    } finally {
+      textPainter.dispose();
+    }
   }
 
   static void _drawStepCounter(Canvas canvas, AnnotationItem item) {
@@ -308,12 +312,16 @@ class SceneRenderer {
     final textPainter = TextPainter(
       text: textSpan,
       textDirection: TextDirection.ltr,
-    )..layout();
-
-    final textOffset = Offset(
-      center.dx - textPainter.width / 2,
-      center.dy - textPainter.height / 2,
     );
-    textPainter.paint(canvas, textOffset);
+    try {
+      textPainter.layout();
+      final textOffset = Offset(
+        center.dx - textPainter.width / 2,
+        center.dy - textPainter.height / 2,
+      );
+      textPainter.paint(canvas, textOffset);
+    } finally {
+      textPainter.dispose();
+    }
   }
 }

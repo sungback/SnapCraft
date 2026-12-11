@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 /// 캔버스 우측 하단에 떠 있는 줌(확대/축소/100% 복원) 및 선택 주석 삭제 플로팅 컨트롤 바
@@ -106,7 +107,13 @@ class CanvasZoomControls extends StatelessWidget {
         cursor: onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
         child: Listener(
           behavior: HitTestBehavior.opaque,
-          onPointerDown: onTap == null ? null : (_) => onTap(),
+          onPointerDown: onTap == null
+              ? null
+              : (event) {
+                  if ((event.buttons & kPrimaryMouseButton) != 0) {
+                    onTap();
+                  }
+                },
           child: Padding(padding: padding, child: child),
         ),
       ),
