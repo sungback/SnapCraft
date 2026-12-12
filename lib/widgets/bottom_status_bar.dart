@@ -71,7 +71,7 @@ class BottomStatusBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 5),
                   const Text(
-                    '캡쳐 시 앱 창 자동 숨김',
+                    '캡처 시 앱 창 자동 숨김',
                     style: TextStyle(fontSize: 11.5, color: Colors.white70),
                   ),
                 ],

@@ -46,6 +46,9 @@ class SceneRenderer {
         case AnnotationTool.rectangle:
           _drawRectangle(canvas, item);
           break;
+        case AnnotationTool.ellipse:
+          _drawEllipse(canvas, item);
+          break;
         case AnnotationTool.arrow:
           _drawArrow(canvas, item);
           break;
@@ -164,6 +167,17 @@ class SceneRenderer {
 
     final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
     canvas.drawRRect(rrect, paint);
+  }
+
+  static void _drawEllipse(Canvas canvas, AnnotationItem item) {
+    if (item.points.length < 2) return;
+    final rect = item.boundingRect;
+    final paint = Paint()
+      ..color = item.color
+      ..strokeWidth = item.strokeWidth
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawOval(rect, paint);
   }
 
   static void _drawArrow(Canvas canvas, AnnotationItem item) {
@@ -323,5 +337,60 @@ class SceneRenderer {
     } finally {
       textPainter.dispose();
     }
+  }
+
+  /// 내보내기 꾸미기(배경 패딩 · 둥근 모서리 · 드롭 섀도우)를 적용해 캔버스에 렌더링합니다.
+  static void paintBeautifiedScene({
+    required Canvas canvas,
+    required ui.Image contentImage,
+    double padding = 36.0,
+    double borderRadius = 14.0,
+  }) {
+    final totalWidth = contentImage.width + padding * 2;
+    final totalHeight = contentImage.height + padding * 2;
+    final bgRect = Rect.fromLTWH(0, 0, totalWidth, totalHeight);
+
+    final bgPaint = Paint()
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(totalWidth, totalHeight),
+        const [Color(0xFF1E293B), Color(0xFF0F172A)],
+      );
+    canvas.drawRect(bgRect, bgPaint);
+
+    final contentRect = Rect.fromLTWH(
+      padding,
+      padding,
+      contentImage.width.toDouble(),
+      contentImage.height.toDouble(),
+    );
+    final rrect = RRect.fromRectAndRadius(
+      contentRect,
+      Radius.circular(borderRadius),
+    );
+
+    canvas.drawRRect(
+      rrect.shift(const Offset(0, 10)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.48)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+    );
+
+    canvas.save();
+    canvas.clipRRect(rrect);
+    canvas.drawImage(
+      contentImage,
+      Offset(padding, padding),
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    canvas.restore();
+
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.14)
+        ..strokeWidth = 1.0
+        ..style = PaintingStyle.stroke,
+    );
   }
 }

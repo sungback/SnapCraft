@@ -99,15 +99,15 @@ void main() {
       final defaultLabels = service.buildMenuLabels();
       expect(
         defaultLabels['capture_region'],
-        '영역 지정 캡쳐 (${HotkeyService.instance.formatHotKey(CaptureMode.region)})',
+        '영역 지정 캡처 (${HotkeyService.instance.formatHotKey(CaptureMode.region)})',
       );
       expect(
         defaultLabels['capture_screen'],
-        '전체 화면 캡쳐 (${HotkeyService.instance.formatHotKey(CaptureMode.screen)})',
+        '전체 화면 캡처 (${HotkeyService.instance.formatHotKey(CaptureMode.screen)})',
       );
       expect(
         defaultLabels['capture_window'],
-        '창 선택 캡쳐 (${HotkeyService.instance.formatHotKey(CaptureMode.window)})',
+        '창 선택 캡처 (${HotkeyService.instance.formatHotKey(CaptureMode.window)})',
       );
 
       await HotkeyService.instance.updateHotKey(
@@ -121,7 +121,7 @@ void main() {
       final updatedLabels = service.buildMenuLabels();
       expect(
         updatedLabels['capture_region'],
-        '영역 지정 캡쳐 (${HotkeyService.instance.formatHotKey(CaptureMode.region)})',
+        '영역 지정 캡처 (${HotkeyService.instance.formatHotKey(CaptureMode.region)})',
       );
       await HotkeyService.instance.resetToDefaults();
     });

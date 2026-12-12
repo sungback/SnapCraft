@@ -16,7 +16,7 @@ class AnnotationHistoryEntry {
   }) : annotations = List<AnnotationItem>.unmodifiable(annotations);
 }
 
-/// 캡쳐된 단일 스크린샷 항목과 마크업 편집 히스토리 모델
+/// 캡처된 단일 스크린샷 항목과 마크업 편집 히스토리 모델
 class CaptureItem {
   static const int maxUndoSteps = 100;
 
@@ -111,11 +111,11 @@ class CaptureItem {
   String get modeLabel {
     switch (mode) {
       case CaptureMode.region:
-        return '영역 캡쳐';
+        return '영역 캡처';
       case CaptureMode.screen:
         return '전체 화면';
       case CaptureMode.window:
-        return '창 캡쳐';
+        return '창 캡처';
     }
   }
 }

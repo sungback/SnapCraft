@@ -82,7 +82,7 @@ class CaptureService {
     }
   }
 
-  /// 지정된 모드로 화면 캡쳐 실행
+  /// 지정된 모드로 화면 캡처 실행
   Future<CaptureItem?> capture(
     CaptureMode mode, {
     bool hideAppWindow = true,
@@ -118,7 +118,7 @@ class CaptureService {
         await captureWindowsRegion(filePath);
       } else if (Platform.isWindows && mode == CaptureMode.window) {
         // Windows에서 기본 ms-screenclip 창 모드는 다른 창에 가려진 영역이 그대로 찍히고
-        // 7px 투명 테두리가 포함되는 문제가 있으므로 네이티브 Win32 창 선택/전면화 캡쳐 채널 사용
+        // 7px 투명 테두리가 포함되는 문제가 있으므로 네이티브 Win32 창 선택/전면화 캡처 채널 사용
         final ok = await _windowsCaptureChannel.invokeMethod<bool>(
           'captureWindow',
           {'path': filePath},
@@ -146,7 +146,7 @@ class CaptureService {
       }
 
       if (imageBytes == null || imageBytes.isEmpty) {
-        // 사용자가 ESC 등으로 캡쳐를 취소한 경우
+        // 사용자가 ESC 등으로 캡처를 취소한 경우
         return null;
       }
 
@@ -161,7 +161,7 @@ class CaptureService {
         mode: mode,
       );
 
-      // 캡쳐 직후 클립보드에 이미지 + 파일 경로 자동 복사
+      // 캡처 직후 클립보드에 이미지 + 파일 경로 자동 복사
       item.copiedToClipboard = await ExportService.instance.copyToClipboard(
         item,
       );
@@ -183,7 +183,7 @@ class CaptureService {
             await windowManager.focus();
           } catch (error) {
             // A restoration failure must not discard a successful capture.
-            debugPrint('캡쳐 후 창 복원 실패: $error');
+            debugPrint('캡처 후 창 복원 실패: $error');
           }
         }
       } finally {

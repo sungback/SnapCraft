@@ -59,7 +59,7 @@ class TrayService {
       if (Platform.isMacOS) {
         trayIcon.isIconTemplate = true;
       }
-      trayIcon.setTooltip('SnapCraft - 화면 캡쳐 & 마크업');
+      trayIcon.setTooltip('SnapCraft - 화면 캡처 & 마크업');
       trayIcon.addListener((event) {
         if (event is TrayIconClickedEvent) {
           handleIconClick();
@@ -103,9 +103,9 @@ class TrayService {
     }
 
     return {
-      'capture_screen': withShortcut('전체 화면 캡쳐', CaptureMode.screen),
-      'capture_region': withShortcut('영역 지정 캡쳐', CaptureMode.region),
-      'capture_window': withShortcut('창 선택 캡쳐', CaptureMode.window),
+      'capture_screen': withShortcut('전체 화면 캡처', CaptureMode.screen),
+      'capture_region': withShortcut('영역 지정 캡처', CaptureMode.region),
+      'capture_window': withShortcut('창 선택 캡처', CaptureMode.window),
       'show_window': 'SnapCraft 열기',
       'quit': '종료 (Quit)',
     };

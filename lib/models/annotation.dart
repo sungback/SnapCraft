@@ -6,8 +6,9 @@ enum AnnotationTool {
   select('선택', '주석 선택·이동·삭제'),
   pen('펜', '자유 곡선 그리기'),
   highlighter('형광펜', '반투명 형광펜 강조'),
-  rectangle('사각형', '사각형 테두리 박스'),
-  arrow('화살표', '방향 지시 화살표'),
+  rectangle('사각형', '사각형 테두리 (Shift: 정사각형)'),
+  ellipse('타원', '타원 테두리 (Shift: 원)'),
+  arrow('화살표', '방향 지시 화살표 (Shift: 45도 스냅)'),
   text('텍스트', '클릭한 위치에 텍스트 삽입'),
   stepCounter('번호', '클릭한 위치에 순차적 번호(①, ②, ③) 스탬프 삽입'),
   redaction('보안 가림', '드래그한 영역을 불투명 검정색으로 가리고 자동 복사 (색상·굵기 무관)'),
@@ -32,6 +33,16 @@ const List<Color> annotationPaletteColors = [
 
 /// 마크업 선 굵기 프리셋
 const List<double> annotationStrokeWidths = [3.0, 5.0, 9.0];
+
+/// 선택된 주석의 크기·끝점 조절용 핸들 위치
+enum AnnotationResizeHandle {
+  topLeft,
+  topRight,
+  bottomLeft,
+  bottomRight,
+  arrowStart,
+  arrowEnd,
+}
 
 /// 단일 마크업(주석) 요소 데이터 모델
 /// 모든 좌표(points)는 원본 이미지 픽셀 좌표계(0..imageWidth, 0..imageHeight)로 저장됩니다.
@@ -75,6 +86,67 @@ class AnnotationItem {
     return copyWith(
       points: points.map((pt) => pt + delta).toList(growable: false),
     );
+  }
+
+  /// 리사이즈(또는 화살표 끝점 이동)가 가능한 도구인지 여부
+  bool get isResizable {
+    switch (tool) {
+      case AnnotationTool.rectangle:
+      case AnnotationTool.ellipse:
+      case AnnotationTool.redaction:
+      case AnnotationTool.blur:
+      case AnnotationTool.arrow:
+        return points.length >= 2;
+      case AnnotationTool.select:
+      case AnnotationTool.pen:
+      case AnnotationTool.highlighter:
+      case AnnotationTool.text:
+      case AnnotationTool.stepCounter:
+        return false;
+    }
+  }
+
+  /// 리사이즈 가능한 주석의 핸들 좌표 맵(원본 이미지 좌표계)
+  Map<AnnotationResizeHandle, Offset> get resizeHandles {
+    if (!isResizable) return const {};
+    if (tool == AnnotationTool.arrow) {
+      return {
+        AnnotationResizeHandle.arrowStart: points.first,
+        AnnotationResizeHandle.arrowEnd: points.last,
+      };
+    }
+    final rect = boundingRect;
+    return {
+      AnnotationResizeHandle.topLeft: rect.topLeft,
+      AnnotationResizeHandle.topRight: rect.topRight,
+      AnnotationResizeHandle.bottomLeft: rect.bottomLeft,
+      AnnotationResizeHandle.bottomRight: rect.bottomRight,
+    };
+  }
+
+  /// 지정된 핸들을 [target] 위치로 이동한 새 주석 복사본을 반환합니다.
+  AnnotationItem resized(AnnotationResizeHandle handle, Offset target) {
+    if (!isResizable) return this;
+    if (tool == AnnotationTool.arrow) {
+      return switch (handle) {
+        AnnotationResizeHandle.arrowStart => copyWith(
+          points: [target, points.last],
+        ),
+        AnnotationResizeHandle.arrowEnd => copyWith(
+          points: [points.first, target],
+        ),
+        _ => this,
+      };
+    }
+    final rect = boundingRect;
+    final anchor = switch (handle) {
+      AnnotationResizeHandle.topLeft => rect.bottomRight,
+      AnnotationResizeHandle.topRight => rect.bottomLeft,
+      AnnotationResizeHandle.bottomLeft => rect.topRight,
+      AnnotationResizeHandle.bottomRight => rect.topLeft,
+      _ => rect.topLeft,
+    };
+    return copyWith(points: [anchor, target]);
   }
 
   /// 사각형/보안 가림/블러용 시작점~끝점 Rect 반환
@@ -121,6 +193,7 @@ class AnnotationItem {
         final height = math.max(1, lines.length) * fontSize * 1.3 + 16;
         return Rect.fromLTWH(origin.dx - 8, origin.dy - 8, width, height);
       case AnnotationTool.rectangle:
+      case AnnotationTool.ellipse:
       case AnnotationTool.redaction:
       case AnnotationTool.blur:
         return boundingRect.inflate(strokeWidth / 2 + 8);
@@ -159,6 +232,7 @@ class AnnotationItem {
       case AnnotationTool.text:
         return hitBounds.inflate(tolerance).contains(imagePoint);
       case AnnotationTool.rectangle:
+      case AnnotationTool.ellipse:
       case AnnotationTool.redaction:
       case AnnotationTool.blur:
         return boundingRect.inflate(tolerance).contains(imagePoint);

@@ -169,7 +169,7 @@ void main() {
       hasCapture: true,
       surfaceSize: const Size(1180, 780),
     );
-    final captureCenterY = tester.getCenter(find.text('영역 캡쳐')).dy;
+    final captureCenterY = tester.getCenter(find.text('영역 캡처')).dy;
     final saveCenterY = tester.getCenter(find.text('PNG 저장')).dy;
     expect((captureCenterY - saveCenterY).abs(), lessThanOrEqualTo(4.0));
     expect(tester.takeException(), isNull);
@@ -227,16 +227,16 @@ void main() {
     var toggles = 0;
     await pumpToolbar(
       tester,
-      directory: '/캡쳐',
+      directory: '/캡처',
       autoSaveEnabled: false,
       onToggleAutoSave: () => toggles++,
     );
     await tester.tap(find.byTooltip('PNG 저장 옵션'));
     await tester.pumpAndSettle();
-    expect(find.text('캡쳐 시 자동 저장'), findsOneWidget);
+    expect(find.text('캡처 시 자동 저장'), findsOneWidget);
     await tester.tap(
       find.ancestor(
-        of: find.text('캡쳐 시 자동 저장'),
+        of: find.text('캡처 시 자동 저장'),
         matching: find.byWidgetPredicate(
           (widget) => widget is CheckedPopupMenuItem,
         ),
@@ -247,7 +247,7 @@ void main() {
 
     await pumpToolbar(
       tester,
-      directory: '/캡쳐',
+      directory: '/캡처',
       autoSaveEnabled: true,
       onToggleAutoSave: () => toggles++,
     );
@@ -256,7 +256,7 @@ void main() {
     await tester.pumpAndSettle();
     final checkedItem = tester.widget<CheckedPopupMenuItem<dynamic>>(
       find.ancestor(
-        of: find.text('캡쳐 시 자동 저장'),
+        of: find.text('캡처 시 자동 저장'),
         matching: find.byWidgetPredicate(
           (widget) => widget is CheckedPopupMenuItem,
         ),

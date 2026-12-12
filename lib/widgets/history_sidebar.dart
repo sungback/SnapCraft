@@ -8,6 +8,7 @@ class HistorySidebar extends StatelessWidget {
   final CaptureItem? selectedItem;
   final ValueChanged<CaptureItem> onSelectItem;
   final ValueChanged<CaptureItem> onDeleteItem;
+  final VoidCallback? onToggleCollapse;
 
   const HistorySidebar({
     super.key,
@@ -15,6 +16,7 @@ class HistorySidebar extends StatelessWidget {
     required this.selectedItem,
     required this.onSelectItem,
     required this.onDeleteItem,
+    this.onToggleCollapse,
   });
 
   @override
@@ -39,7 +41,7 @@ class HistorySidebar extends StatelessWidget {
                 ),
                 const SizedBox(width: 7),
                 const Text(
-                  '최근 캡쳐 목록',
+                  '최근 캡처 목록',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -65,6 +67,24 @@ class HistorySidebar extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (onToggleCollapse != null) ...[
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: '목록 접기',
+                    child: InkWell(
+                      onTap: onToggleCollapse,
+                      borderRadius: BorderRadius.circular(4),
+                      child: const Padding(
+                        padding: EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.chevron_left_rounded,
+                          size: 18,
+                          color: Colors.white54,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -75,7 +95,7 @@ class HistorySidebar extends StatelessWidget {
                     child: Padding(
                       padding: EdgeInsets.all(20),
                       child: Text(
-                        '아직 캡쳐한 화면이 없습니다.\n상단 버튼이나 단축키로\n캡쳐를 시작해보세요.',
+                        '아직 캡처한 화면이 없습니다.\n상단 버튼이나 단축키로\n캡처를 시작해보세요.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
@@ -97,7 +117,8 @@ class HistorySidebar extends StatelessWidget {
                           '${item.capturedAt.minute.toString().padLeft(2, '0')}:'
                           '${item.capturedAt.second.toString().padLeft(2, '0')}';
 
-                      return InkWell(
+                      return RepaintBoundary(
+                        child: InkWell(
                         onTap: () => onSelectItem(item),
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
@@ -125,6 +146,7 @@ class HistorySidebar extends StatelessWidget {
                                   child: RawImage(
                                     image: item.decodedImage,
                                     fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.low,
                                   ),
                                 ),
                               ),
@@ -198,8 +220,9 @@ class HistorySidebar extends StatelessWidget {
                             ],
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    );
+                  },
                   ),
           ),
         ],

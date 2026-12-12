@@ -39,7 +39,7 @@ class EmptyWorkspaceView extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               const Text(
-                'SnapCraft 화면 캡쳐 & 마크업',
+                'SnapCraft 화면 캡처 & 마크업',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -48,7 +48,7 @@ class EmptyWorkspaceView extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                '캡쳐한 화면 위에 펜·형광펜·화살표·텍스트를 표시하고,\n'
+                '캡처한 화면 위에 펜·형광펜·화살표·텍스트를 표시하고,\n'
                 '보안이 필요한 영역은 검은색 가림으로 가린 뒤 클립보드로 복사하세요.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -63,9 +63,9 @@ class EmptyWorkspaceView extends StatelessWidget {
                   Expanded(
                     child: _QuickStartCard(
                       icon: Icons.crop_free_rounded,
-                      title: '영역 지정 캡쳐',
+                      title: '영역 지정 캡처',
                       shortcut: hotkeyService.formatHotKey(CaptureMode.region),
-                      description: '원하는 영역을 드래그하여\n정확히 캡쳐합니다.',
+                      description: '원하는 영역을 드래그하여\n정확히 캡처합니다.',
                       onTap: () => onTriggerCapture(CaptureMode.region),
                     ),
                   ),
@@ -73,9 +73,9 @@ class EmptyWorkspaceView extends StatelessWidget {
                   Expanded(
                     child: _QuickStartCard(
                       icon: Icons.fullscreen_rounded,
-                      title: '전체 화면 캡쳐',
+                      title: '전체 화면 캡처',
                       shortcut: hotkeyService.formatHotKey(CaptureMode.screen),
-                      description: '현재 모니터 전체를\n즉시 캡쳐합니다.',
+                      description: '현재 모니터 전체를\n즉시 캡처합니다.',
                       onTap: () => onTriggerCapture(CaptureMode.screen),
                     ),
                   ),
@@ -83,9 +83,9 @@ class EmptyWorkspaceView extends StatelessWidget {
                   Expanded(
                     child: _QuickStartCard(
                       icon: Icons.web_asset_rounded,
-                      title: '창 선택 캡쳐',
+                      title: '창 선택 캡처',
                       shortcut: hotkeyService.formatHotKey(CaptureMode.window),
-                      description: '특정 앱 창만 깔끔하게\n선택해 캡쳐합니다.',
+                      description: '특정 앱 창만 깔끔하게\n선택해 캡처합니다.',
                       onTap: () => onTriggerCapture(CaptureMode.window),
                     ),
                   ),

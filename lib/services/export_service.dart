@@ -34,40 +34,112 @@ class ExportService {
     activeAnnotation: activeAnnotation,
   );
 
-  /// 마크업이 포함된 CaptureItem을 원본 해상도 PNG 바이트로 렌더링합니다.
-  Future<Uint8List> renderAnnotatedPng(CaptureItem item) async {
-    if (item.annotations.isEmpty) {
+  /// 마크업이 포함된 CaptureItem을 PNG 바이트로 렌더링합니다.
+  /// [halfScale]이 true이면 50%(Retina 1x) 해상도로 축소하고, [beautify]가 true이면 배경 패딩·그림자·둥근 모서리를 적용합니다.
+  Future<Uint8List> renderAnnotatedPng(
+    CaptureItem item, {
+    bool halfScale = false,
+    bool beautify = false,
+  }) async {
+    if (item.annotations.isEmpty && !halfScale && !beautify) {
       return item.originalBytes;
     }
 
     // Keep an independent handle while the capture may be removed from history.
     final image = item.decodedImage.clone();
-    final recorder = ui.PictureRecorder();
-    ui.Picture? picture;
-    ui.Image? renderedImage;
+    ui.Image? baseImage;
+    ui.Image? beautifiedImage;
+    ui.Image? finalImage;
     try {
-      final canvas = Canvas(recorder);
-      paintCaptureScene(
-        canvas: canvas,
-        image: image,
-        annotations: List.of(item.annotations),
-      );
-      picture = recorder.endRecording();
-      renderedImage = await picture.toImage(image.width, image.height);
-      final byteData = await renderedImage.toByteData(
+      if (item.annotations.isNotEmpty) {
+        final recorder = ui.PictureRecorder();
+        ui.Picture? picture;
+        try {
+          final canvas = Canvas(recorder);
+          paintCaptureScene(
+            canvas: canvas,
+            image: image,
+            annotations: List.of(item.annotations),
+          );
+          picture = recorder.endRecording();
+          baseImage = await picture.toImage(image.width, image.height);
+        } finally {
+          if (recorder.isRecording) recorder.endRecording().dispose();
+          picture?.dispose();
+        }
+      } else {
+        baseImage = image.clone();
+      }
+
+      ui.Image currentImage = baseImage;
+      if (beautify) {
+        const padding = 36.0;
+        final recorder = ui.PictureRecorder();
+        ui.Picture? picture;
+        try {
+          final canvas = Canvas(recorder);
+          SceneRenderer.paintBeautifiedScene(
+            canvas: canvas,
+            contentImage: currentImage,
+            padding: padding,
+          );
+          picture = recorder.endRecording();
+          beautifiedImage = await picture.toImage(
+            currentImage.width + (padding * 2).round(),
+            currentImage.height + (padding * 2).round(),
+          );
+          currentImage = beautifiedImage;
+        } finally {
+          if (recorder.isRecording) recorder.endRecording().dispose();
+          picture?.dispose();
+        }
+      }
+
+      if (halfScale) {
+        final targetW = (currentImage.width / 2).round().clamp(
+          1,
+          currentImage.width,
+        );
+        final targetH = (currentImage.height / 2).round().clamp(
+          1,
+          currentImage.height,
+        );
+        final recorder = ui.PictureRecorder();
+        ui.Picture? picture;
+        try {
+          final canvas = Canvas(recorder);
+          canvas.scale(
+            targetW / currentImage.width,
+            targetH / currentImage.height,
+          );
+          canvas.drawImage(
+            currentImage,
+            Offset.zero,
+            Paint()..filterQuality = FilterQuality.high,
+          );
+          picture = recorder.endRecording();
+          finalImage = await picture.toImage(targetW, targetH);
+          currentImage = finalImage;
+        } finally {
+          if (recorder.isRecording) recorder.endRecording().dispose();
+          picture?.dispose();
+        }
+      }
+
+      final byteData = await currentImage.toByteData(
         format: ui.ImageByteFormat.png,
       );
       if (byteData == null) throw StateError('PNG 인코딩 실패');
       return byteData.buffer.asUint8List();
     } finally {
-      renderedImage?.dispose();
-      if (recorder.isRecording) recorder.endRecording().dispose();
-      picture?.dispose();
+      finalImage?.dispose();
+      beautifiedImage?.dispose();
+      baseImage?.dispose();
       image.dispose();
     }
   }
 
-  /// 원본 캡쳐본과 현재 마크업을 지정된 Rect 영역(원본 픽셀 좌표계)으로 잘라내어 새 CaptureItem을 반환합니다.
+  /// 원본 캡처본과 현재 마크업을 지정된 Rect 영역(원본 픽셀 좌표계)으로 잘라내어 새 CaptureItem을 반환합니다.
   Future<CaptureItem> cropCapture({
     required CaptureItem item,
     required Rect cropRect,
@@ -161,8 +233,14 @@ class ExportService {
   Future<String?> copyForAgent(
     CaptureItem item, {
     String template = '[image: {path}] 이 스크린샷을 분석해서 설명해줘.',
+    bool halfScale = false,
+    bool beautify = false,
   }) async {
-    final pngBytes = await renderAnnotatedPng(item);
+    final pngBytes = await renderAnnotatedPng(
+      item,
+      halfScale: halfScale,
+      beautify: beautify,
+    );
     final folder = await CaptureFiles.ensureClipboardDir();
     final clipboardFile = File(
       '${folder.path}/agent_${DateTime.now().microsecondsSinceEpoch}.png',
@@ -228,13 +306,19 @@ class ExportService {
   Future<bool> copyToClipboard(
     CaptureItem item, {
     bool Function()? shouldCopy,
+    bool halfScale = false,
+    bool beautify = false,
   }) async {
     final request = ++_clipboardRequest;
     bool isCurrent() =>
         request == _clipboardRequest && (shouldCopy?.call() ?? true);
     try {
       // Snapshot and clone synchronously, before edits or disposal can occur.
-      final pngBytes = await renderAnnotatedPng(item);
+      final pngBytes = await renderAnnotatedPng(
+        item,
+        halfScale: halfScale,
+        beautify: beautify,
+      );
       if (!isCurrent()) return false;
       final previousWrite = _clipboardWrites;
       Future<bool> writeLatest() async {
@@ -299,9 +383,15 @@ class ExportService {
   Future<String?> saveToFile(
     CaptureItem item, {
     String? directory,
+    bool halfScale = false,
+    bool beautify = false,
     @visibleForTesting Future<void> Function(File, Uint8List)? writeFile,
   }) async {
-    final pngBytes = await renderAnnotatedPng(item);
+    final pngBytes = await renderAnnotatedPng(
+      item,
+      halfScale: halfScale,
+      beautify: beautify,
+    );
     if (directory == null && Platform.isMacOS) {
       await FilePicker.skipEntitlementsChecks();
     }
@@ -347,7 +437,7 @@ class ExportService {
     }
 
     final savePath = await FilePicker.saveFile(
-      dialogTitle: '캡쳐 이미지 저장',
+      dialogTitle: '캡처 이미지 저장',
       fileName: defaultFileName,
       type: FileType.custom,
       allowedExtensions: ['png'],

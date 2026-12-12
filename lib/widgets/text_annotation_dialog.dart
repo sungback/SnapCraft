@@ -1,22 +1,30 @@
 import 'package:flutter/material.dart';
 
-/// 텍스트 주석 입력 다이얼로그를 표시하고, 확정 시 입력 문자열(취소 시 null)을 반환합니다.
-Future<String?> showTextAnnotationDialog(BuildContext context) {
+/// 텍스트 주석 입력/편집 다이얼로그를 표시하고, 확정 시 입력 문자열(취소 시 null)을 반환합니다.
+Future<String?> showTextAnnotationDialog(
+  BuildContext context, {
+  String? initialText,
+}) {
   return showDialog<String>(
     context: context,
-    builder: (context) => const _TextAnnotationDialog(),
+    builder: (context) => _TextAnnotationDialog(initialText: initialText),
   );
 }
 
 class _TextAnnotationDialog extends StatefulWidget {
-  const _TextAnnotationDialog();
+  final String? initialText;
+  const _TextAnnotationDialog({this.initialText});
 
   @override
   State<_TextAnnotationDialog> createState() => _TextAnnotationDialogState();
 }
 
 class _TextAnnotationDialogState extends State<_TextAnnotationDialog> {
-  final TextEditingController _controller = TextEditingController();
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialText ?? '',
+  );
+
+  bool get _isEditing => widget.initialText != null;
 
   @override
   void dispose() {
@@ -28,9 +36,9 @@ class _TextAnnotationDialogState extends State<_TextAnnotationDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: const Color(0xFF222530),
-      title: const Text(
-        '텍스트 주석 추가',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      title: Text(
+        _isEditing ? '텍스트 주석 편집' : '텍스트 주석 추가',
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
       content: TextField(
         controller: _controller,
@@ -51,7 +59,7 @@ class _TextAnnotationDialogState extends State<_TextAnnotationDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: const Text('추가'),
+          child: Text(_isEditing ? '적용' : '추가'),
         ),
       ],
     );

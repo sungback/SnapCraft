@@ -78,6 +78,11 @@ class ToolbarMarkupRow extends StatelessWidget {
                 compact: compact,
               ),
               _buildToolChip(
+                tool: AnnotationTool.ellipse,
+                icon: Icons.circle_outlined,
+                compact: compact,
+              ),
+              _buildToolChip(
                 tool: AnnotationTool.arrow,
                 icon: Icons.north_east_rounded,
                 compact: compact,
@@ -106,18 +111,18 @@ class ToolbarMarkupRow extends StatelessWidget {
               _buildVerticalDivider(compact: compact),
               for (final color in paletteColors)
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 3),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 1.5 : 3),
                   child: InkWell(
                     onTap: () => onSelectColor(color),
                     borderRadius: BorderRadius.circular(14),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 140),
                       width: selectedColor == color
-                          ? (compact ? 22 : 24)
-                          : (compact ? 18 : 20),
+                          ? (compact ? 20 : 24)
+                          : (compact ? 17 : 20),
                       height: selectedColor == color
-                          ? (compact ? 22 : 24)
-                          : (compact ? 18 : 20),
+                          ? (compact ? 20 : 24)
+                          : (compact ? 17 : 20),
                       decoration: BoxDecoration(
                         color: color,
                         shape: BoxShape.circle,
@@ -212,7 +217,7 @@ class ToolbarMarkupRow extends StatelessWidget {
       visualDensity: compact ? VisualDensity.compact : null,
       padding: compact ? EdgeInsets.zero : null,
       constraints: compact
-          ? const BoxConstraints.tightFor(width: 32, height: 32)
+          ? const BoxConstraints.tightFor(width: 30, height: 30)
           : null,
     );
   }
@@ -224,7 +229,7 @@ class ToolbarMarkupRow extends StatelessWidget {
   }) {
     final isSelected = selectedTool == tool;
     return Padding(
-      padding: EdgeInsets.only(right: compact ? 4 : 6),
+      padding: EdgeInsets.only(right: compact ? 3 : 6),
       child: Semantics(
         label: tool.label,
         button: true,
@@ -236,7 +241,7 @@ class ToolbarMarkupRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: Container(
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 8 : 10,
+                horizontal: compact ? 6 : 10,
                 vertical: 7,
               ),
               decoration: BoxDecoration(
@@ -282,7 +287,7 @@ class ToolbarMarkupRow extends StatelessWidget {
 
   Widget _buildCropButton({required bool compact}) {
     return Padding(
-      padding: EdgeInsets.only(right: compact ? 4 : 6),
+      padding: EdgeInsets.only(right: compact ? 3 : 6),
       child: Semantics(
         label: '자르기',
         button: true,
@@ -294,7 +299,7 @@ class ToolbarMarkupRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: Container(
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 8 : 10,
+                horizontal: compact ? 6 : 10,
                 vertical: 7,
               ),
               decoration: BoxDecoration(
@@ -384,7 +389,7 @@ class ToolbarMarkupRow extends StatelessWidget {
     return Container(
       height: 22,
       width: 1,
-      margin: EdgeInsets.symmetric(horizontal: compact ? 6 : 10),
+      margin: EdgeInsets.symmetric(horizontal: compact ? 5 : 10),
       color: AppColors.borderSubtle,
     );
   }

@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:screen_capturer/screen_capturer.dart';
 
+import '../services/agent_template_service.dart';
 import '../services/hotkey_service.dart';
 import '../theme/app_colors.dart';
 
-enum _SaveAction { chooseDirectory, clearDirectory, toggleAutoSave, saveAs }
+enum _SaveAction {
+  chooseDirectory,
+  clearDirectory,
+  toggleAutoSave,
+  toggleHalfScale,
+  toggleBeautify,
+  saveAs,
+}
+
+const String _manageTemplatesValue = '__snapcraft_manage_agent_templates__';
 
 /// 상단 툴바 1행: 화면 캡처 버튼, 파일 열기, 단축키/업데이트, OCR, 에이전트 복사, 핀 고정, 클립보드/PNG 저장 액션
 class ToolbarActionRow extends StatelessWidget {
@@ -28,6 +38,15 @@ class ToolbarActionRow extends StatelessWidget {
   final VoidCallback onClearSaveDirectory;
   final VoidCallback? onToggleAutoSave;
   final VoidCallback onSaveFileAs;
+  final int captureDelaySeconds;
+  final bool isCountingDown;
+  final VoidCallback? onCycleCaptureDelay;
+  final List<AgentPromptTemplate> agentTemplates;
+  final VoidCallback? onManageAgentTemplates;
+  final bool exportHalfScale;
+  final bool beautifyExport;
+  final VoidCallback? onToggleExportHalfScale;
+  final VoidCallback? onToggleBeautifyExport;
 
   const ToolbarActionRow({
     super.key,
@@ -51,6 +70,15 @@ class ToolbarActionRow extends StatelessWidget {
     required this.onClearSaveDirectory,
     this.onToggleAutoSave,
     required this.onSaveFileAs,
+    this.captureDelaySeconds = 0,
+    this.isCountingDown = false,
+    this.onCycleCaptureDelay,
+    this.agentTemplates = AgentTemplateService.defaultTemplates,
+    this.onManageAgentTemplates,
+    this.exportHalfScale = false,
+    this.beautifyExport = false,
+    this.onToggleExportHalfScale,
+    this.onToggleBeautifyExport,
   });
 
   static const double compactBreakpoint = 1220;
@@ -62,8 +90,8 @@ class ToolbarActionRow extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < compactBreakpoint;
-        final gap = compact ? 6.0 : 8.0;
-        final groupGap = compact ? 8.0 : 12.0;
+        final gap = compact ? 5.0 : 8.0;
+        final groupGap = compact ? 6.0 : 12.0;
 
         return Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -71,11 +99,11 @@ class ToolbarActionRow extends StatelessWidget {
           children: [
             _buildCaptureButton(
               icon: Icons.crop_free_rounded,
-              label: '영역 캡쳐',
+              label: '영역 캡처',
               shortcut: hotkeyService.formatHotKey(CaptureMode.region),
               primary: true,
               compact: compact,
-              onPressed: isCapturing
+              onPressed: isCapturing || isCountingDown
                   ? null
                   : () => onTriggerCapture(CaptureMode.region),
             ),
@@ -85,20 +113,24 @@ class ToolbarActionRow extends StatelessWidget {
               label: '전체 화면',
               shortcut: hotkeyService.formatHotKey(CaptureMode.screen),
               compact: compact,
-              onPressed: isCapturing
+              onPressed: isCapturing || isCountingDown
                   ? null
                   : () => onTriggerCapture(CaptureMode.screen),
             ),
             SizedBox(width: gap),
             _buildCaptureButton(
               icon: Icons.web_asset_rounded,
-              label: '창 캡쳐',
+              label: '창 캡처',
               shortcut: hotkeyService.formatHotKey(CaptureMode.window),
               compact: compact,
-              onPressed: isCapturing
+              onPressed: isCapturing || isCountingDown
                   ? null
                   : () => onTriggerCapture(CaptureMode.window),
             ),
+            if (onCycleCaptureDelay != null) ...[
+              SizedBox(width: compact ? 4 : 6),
+              _buildDelayButton(compact: compact),
+            ],
             SizedBox(width: compact ? 4 : 6),
             Tooltip(
               message: '이미지 파일 열기 (Cmd/Ctrl + O)',
@@ -232,28 +264,86 @@ class ToolbarActionRow extends StatelessWidget {
     );
   }
 
+  Widget _buildDelayButton({required bool compact}) {
+    final active = captureDelaySeconds > 0;
+    return Tooltip(
+      message: active
+          ? '지연 캡처: $captureDelaySeconds초 (클릭하여 변경)'
+          : '지연 캡처 타이머 (0s / 3s / 5s)',
+      child: InkWell(
+        onTap: isCapturing || isCountingDown ? null : onCycleCaptureDelay,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 7 : 9,
+            vertical: 9,
+          ),
+          decoration: BoxDecoration(
+            color: active
+                ? const Color(0xFF3B82F6).withValues(alpha: 0.22)
+                : AppColors.control,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: active ? const Color(0xFF60A5FA) : Colors.transparent,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.timer_outlined,
+                size: 17,
+                color: active ? const Color(0xFF60A5FA) : Colors.white70,
+              ),
+              if (active) ...[
+                const SizedBox(width: 3),
+                Text(
+                  '${captureDelaySeconds}s',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF93C5FD),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildAgentCopyMenu({required bool compact}) {
     return PopupMenuButton<String>(
       tooltip: '에이전트용 템플릿 복사 (AI 프롬프트)',
-      enabled: hasActiveCapture,
-      onSelected: (template) => onCopyForAgent?.call(template),
-      itemBuilder: (_) => const [
-        PopupMenuItem(
-          value: '[image: {path}] 이 스크린샷을 분석해서 문제를 설명해줘.',
-          child: Text('기본: 분석 및 문제 설명'),
-        ),
-        PopupMenuItem(
-          value: '[image: {path}] 이 화면에 보이는 내용을 상세히 설명해줘.',
-          child: Text('상세: 화면 내용 설명'),
-        ),
-        PopupMenuItem(
-          value: '![스크린샷]({path})',
-          child: Text('마크다운: ![스크린샷](경로)'),
-        ),
-        PopupMenuItem(
-          value: '{path}',
-          child: Text('경로만: 이미지 파일 절대경로'),
-        ),
+      enabled: hasActiveCapture || onManageAgentTemplates != null,
+      onSelected: (value) {
+        if (value == _manageTemplatesValue) {
+          onManageAgentTemplates?.call();
+        } else if (hasActiveCapture) {
+          onCopyForAgent?.call(value);
+        }
+      },
+      itemBuilder: (_) => [
+        for (final tpl in agentTemplates)
+          PopupMenuItem(
+            value: tpl.template,
+            enabled: hasActiveCapture,
+            child: Text(tpl.name),
+          ),
+        if (onManageAgentTemplates != null) ...const [
+          PopupMenuDivider(),
+          PopupMenuItem(
+            value: _manageTemplatesValue,
+            child: Row(
+              children: [
+                Icon(Icons.tune_rounded, size: 16),
+                SizedBox(width: 8),
+                Text('템플릿 관리…'),
+              ],
+            ),
+          ),
+        ],
       ],
       child: Container(
         padding: EdgeInsets.symmetric(
@@ -327,6 +417,10 @@ class ToolbarActionRow extends StatelessWidget {
             onClearSaveDirectory();
           case _SaveAction.toggleAutoSave:
             onToggleAutoSave?.call();
+          case _SaveAction.toggleHalfScale:
+            onToggleExportHalfScale?.call();
+          case _SaveAction.toggleBeautify:
+            onToggleBeautifyExport?.call();
           case _SaveAction.saveAs:
             onSaveFileAs();
         }
@@ -356,8 +450,20 @@ class ToolbarActionRow extends StatelessWidget {
         CheckedPopupMenuItem<_SaveAction>(
           value: _SaveAction.toggleAutoSave,
           checked: autoSaveEnabled,
-          child: const Text('캡쳐 시 자동 저장'),
+          child: const Text('캡처 시 자동 저장'),
         ),
+        if (onToggleExportHalfScale != null)
+          CheckedPopupMenuItem<_SaveAction>(
+            value: _SaveAction.toggleHalfScale,
+            checked: exportHalfScale,
+            child: const Text('Retina 1x(50%) 축소 내보내기'),
+          ),
+        if (onToggleBeautifyExport != null)
+          CheckedPopupMenuItem<_SaveAction>(
+            value: _SaveAction.toggleBeautify,
+            checked: beautifyExport,
+            child: const Text('배경 패딩·그림자 꾸미기'),
+          ),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: _SaveAction.saveAs,

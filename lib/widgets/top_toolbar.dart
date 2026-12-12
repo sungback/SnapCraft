@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:screen_capturer/screen_capturer.dart';
 
 import '../models/annotation.dart';
+import '../services/agent_template_service.dart';
 import '../theme/app_colors.dart';
 import 'toolbar_action_row.dart';
 import 'toolbar_markup_row.dart';
@@ -45,6 +46,15 @@ class TopToolbar extends StatelessWidget {
   final VoidCallback? onOpenImageFile;
   final bool hasSelectedAnnotation;
   final VoidCallback? onDeleteSelectedAnnotation;
+  final int captureDelaySeconds;
+  final bool isCountingDown;
+  final VoidCallback? onCycleCaptureDelay;
+  final List<AgentPromptTemplate> agentTemplates;
+  final VoidCallback? onManageAgentTemplates;
+  final bool exportHalfScale;
+  final bool beautifyExport;
+  final VoidCallback? onToggleExportHalfScale;
+  final VoidCallback? onToggleBeautifyExport;
 
   const TopToolbar({
     super.key,
@@ -84,6 +94,15 @@ class TopToolbar extends StatelessWidget {
     this.onOpenImageFile,
     this.hasSelectedAnnotation = false,
     this.onDeleteSelectedAnnotation,
+    this.captureDelaySeconds = 0,
+    this.isCountingDown = false,
+    this.onCycleCaptureDelay,
+    this.agentTemplates = AgentTemplateService.defaultTemplates,
+    this.onManageAgentTemplates,
+    this.exportHalfScale = false,
+    this.beautifyExport = false,
+    this.onToggleExportHalfScale,
+    this.onToggleBeautifyExport,
   });
 
   static const List<Color> paletteColors = annotationPaletteColors;
@@ -120,6 +139,15 @@ class TopToolbar extends StatelessWidget {
             onClearSaveDirectory: onClearSaveDirectory,
             onToggleAutoSave: onToggleAutoSave,
             onSaveFileAs: onSaveFileAs,
+            captureDelaySeconds: captureDelaySeconds,
+            isCountingDown: isCountingDown,
+            onCycleCaptureDelay: onCycleCaptureDelay,
+            agentTemplates: agentTemplates,
+            onManageAgentTemplates: onManageAgentTemplates,
+            exportHalfScale: exportHalfScale,
+            beautifyExport: beautifyExport,
+            onToggleExportHalfScale: onToggleExportHalfScale,
+            onToggleBeautifyExport: onToggleBeautifyExport,
           ),
           const SizedBox(height: 10),
           ToolbarMarkupRow(

@@ -27,11 +27,11 @@ Future<void> captureWindowsRegion(String imagePath) async {
     } else if (DateTime.now().difference(absentSince) >
         Duration(seconds: seenPicker ? 2 : 10)) {
       if (!seenPicker) {
-        throw StateError('Windows 영역 캡쳐 화면을 시작하지 못했습니다.');
+        throw StateError('Windows 영역 캡처 화면을 시작하지 못했습니다.');
       }
       return;
     }
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
-  throw StateError('Windows 영역 캡쳐가 시간 초과되었습니다.');
+  throw StateError('Windows 영역 캡처가 시간 초과되었습니다.');
 }

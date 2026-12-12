@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +12,20 @@ import 'canvas_painter.dart';
 import 'canvas_viewport.dart';
 import 'text_annotation_dialog.dart';
 
-/// 캡처 이미지와 마크업을 화면에 표시하고, 그리기·선택·이동·자르기·줌/팬 제스처를 처리하는 캔버스 위젯
+enum _CropDragMode {
+  create,
+  move,
+  topLeft,
+  topRight,
+  bottomLeft,
+  bottomRight,
+  top,
+  bottom,
+  left,
+  right,
+}
+
+/// 캡처 이미지와 마크업을 화면에 표시하고, 그리기·선택·이동·리사이즈·자르기·줌/팬 제스처를 처리하는 캔버스 위젯
 class AnnotationCanvas extends StatefulWidget {
   final CaptureItem captureItem;
   final AnnotationTool selectedTool;
@@ -45,36 +61,60 @@ class AnnotationCanvas extends StatefulWidget {
   });
 
   @override
-  State<AnnotationCanvas> createState() => _AnnotationCanvasState();
+  State<AnnotationCanvas> createState() => AnnotationCanvasState();
 }
 
-class _AnnotationCanvasState extends State<AnnotationCanvas> {
+class AnnotationCanvasState extends State<AnnotationCanvas> {
   AnnotationItem? _activeDraft;
   AnnotationItem? _draggingAnnotationOriginal;
   AnnotationItem? _draggingAnnotationPreview;
+  AnnotationResizeHandle? _activeResizeHandle;
   Offset? _dragStartImagePoint;
   bool _isPanningCanvas = false;
   Offset? _cropStartPoint;
+  Rect? _cropInitialRect;
+  _CropDragMode _cropDragMode = _CropDragMode.create;
+  DateTime? _lastTapTime;
+  Offset? _lastTapImagePoint;
+  String? _lastTappedAnnotationId;
+  Size _lastViewportSize = const Size(800, 600);
 
   double _zoom = 1.0;
   Offset _panOffset = Offset.zero;
+
+  void zoomIn() {
+    final viewport = _viewportForSize(_lastViewportSize);
+    _setZoom(_zoom * 1.25, viewport);
+  }
+
+  void zoomOut() {
+    final viewport = _viewportForSize(_lastViewportSize);
+    _setZoom(_zoom / 1.25, viewport);
+  }
+
+  void resetZoom() => _resetZoom();
 
   void _resetTransientInteractionState() {
     if (_activeDraft == null &&
         _draggingAnnotationOriginal == null &&
         _draggingAnnotationPreview == null &&
+        _activeResizeHandle == null &&
         _dragStartImagePoint == null &&
         !_isPanningCanvas &&
-        _cropStartPoint == null) {
+        _cropStartPoint == null &&
+        _cropInitialRect == null) {
       return;
     }
     setState(() {
       _activeDraft = null;
       _draggingAnnotationOriginal = null;
       _draggingAnnotationPreview = null;
+      _activeResizeHandle = null;
       _dragStartImagePoint = null;
       _isPanningCanvas = false;
       _cropStartPoint = null;
+      _cropInitialRect = null;
+      _cropDragMode = _CropDragMode.create;
     });
   }
 
@@ -87,28 +127,39 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
       _activeDraft = null;
       _draggingAnnotationOriginal = null;
       _draggingAnnotationPreview = null;
+      _activeResizeHandle = null;
       _dragStartImagePoint = null;
       _isPanningCanvas = false;
       _cropStartPoint = null;
+      _cropInitialRect = null;
+      _cropDragMode = _CropDragMode.create;
     } else if (oldWidget.selectedTool != widget.selectedTool ||
         oldWidget.isCropping != widget.isCropping) {
       _activeDraft = null;
       _draggingAnnotationOriginal = null;
       _draggingAnnotationPreview = null;
+      _activeResizeHandle = null;
       _dragStartImagePoint = null;
       _isPanningCanvas = false;
       _cropStartPoint = null;
+      _cropInitialRect = null;
+      _cropDragMode = _CropDragMode.create;
     }
   }
 
-  CanvasViewportTransform _viewportFor(BoxConstraints constraints) {
+  CanvasViewportTransform _viewportForSize(Size viewportSize) {
     return CanvasViewportTransform(
       imageWidth: widget.captureItem.width,
       imageHeight: widget.captureItem.height,
-      viewportSize: Size(constraints.maxWidth, constraints.maxHeight),
+      viewportSize: viewportSize,
       zoom: _zoom,
       panOffset: _panOffset,
     );
+  }
+
+  CanvasViewportTransform _viewportFor(BoxConstraints constraints) {
+    _lastViewportSize = Size(constraints.maxWidth, constraints.maxHeight);
+    return _viewportForSize(_lastViewportSize);
   }
 
   void _setZoom(
@@ -148,8 +199,83 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     return null;
   }
 
+  AnnotationResizeHandle? _hitTestSelectedResizeHandle(
+    Offset imagePoint,
+    double scale,
+  ) {
+    final selectedId = widget.selectedAnnotationId;
+    if (selectedId == null) return null;
+    AnnotationItem? selected;
+    for (final item in widget.captureItem.annotations) {
+      if (item.id == selectedId) {
+        selected = item;
+        break;
+      }
+    }
+    if (selected == null || !selected.isResizable) return null;
+    final tolerance = 14.0 / scale.clamp(0.3, 2.0);
+    for (final entry in selected.resizeHandles.entries) {
+      if ((imagePoint - entry.value).distance <= tolerance) {
+        return entry.key;
+      }
+    }
+    return null;
+  }
+
+  AnnotationItem? _findSelectedAnnotation() {
+    final selectedId = widget.selectedAnnotationId;
+    if (selectedId == null) return null;
+    for (final item in widget.captureItem.annotations) {
+      if (item.id == selectedId) return item;
+    }
+    return null;
+  }
+
+  _CropDragMode _resolveCropDragMode(
+    Offset imagePoint,
+    Rect existing,
+    double scale,
+  ) {
+    final tol = 14.0 / scale.clamp(0.3, 2.0);
+    if ((imagePoint - existing.topLeft).distance <= tol) {
+      return _CropDragMode.topLeft;
+    }
+    if ((imagePoint - existing.topRight).distance <= tol) {
+      return _CropDragMode.topRight;
+    }
+    if ((imagePoint - existing.bottomLeft).distance <= tol) {
+      return _CropDragMode.bottomLeft;
+    }
+    if ((imagePoint - existing.bottomRight).distance <= tol) {
+      return _CropDragMode.bottomRight;
+    }
+    if ((imagePoint - existing.topCenter).distance <= tol) {
+      return _CropDragMode.top;
+    }
+    if ((imagePoint - existing.bottomCenter).distance <= tol) {
+      return _CropDragMode.bottom;
+    }
+    if ((imagePoint - existing.centerLeft).distance <= tol) {
+      return _CropDragMode.left;
+    }
+    if ((imagePoint - existing.centerRight).distance <= tol) {
+      return _CropDragMode.right;
+    }
+    if (existing.contains(imagePoint)) {
+      return _CropDragMode.move;
+    }
+    return _CropDragMode.create;
+  }
+
+  Offset _clampToImage(Offset pt) {
+    return Offset(
+      pt.dx.clamp(0.0, widget.captureItem.width.toDouble()),
+      pt.dy.clamp(0.0, widget.captureItem.height.toDouble()),
+    );
+  }
+
   /// 드래그 시작 처리:
-  /// 자르기 모드 → 선택 도구(주석 이동 또는 캔버스 팬) → 자유곡선/도형 그리기 순으로 분기합니다.
+  /// 자르기 모드 → 선택 도구(핸들 리사이즈, 주석 이동 또는 캔버스 팬) → 자유곡선/도형 그리기 순으로 분기합니다.
   void _handlePanStart(
     DragStartDetails details,
     CanvasViewportTransform viewport,
@@ -157,16 +283,49 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     final startPt = viewport.toImageCoordinates(details.localPosition);
 
     if (widget.isCropping) {
-      _cropStartPoint = startPt;
-      widget.onCropRectChanged?.call(Rect.fromPoints(startPt, startPt));
+      final clampedStart = _clampToImage(startPt);
+      _cropStartPoint = clampedStart;
+      final existing = widget.cropRect;
+      if (existing != null && !existing.isEmpty) {
+        _cropDragMode = _resolveCropDragMode(
+          clampedStart,
+          existing,
+          viewport.scale,
+        );
+        _cropInitialRect = existing;
+      } else {
+        _cropDragMode = _CropDragMode.create;
+        _cropInitialRect = null;
+      }
+      if (_cropDragMode == _CropDragMode.create) {
+        widget.onCropRectChanged?.call(
+          Rect.fromPoints(clampedStart, clampedStart),
+        );
+      }
       return;
     }
 
     if (widget.selectedTool == AnnotationTool.select) {
+      final handle = _hitTestSelectedResizeHandle(startPt, viewport.scale);
+      if (handle != null) {
+        final selected = _findSelectedAnnotation();
+        if (selected != null) {
+          setState(() {
+            _activeResizeHandle = handle;
+            _draggingAnnotationOriginal = selected;
+            _draggingAnnotationPreview = selected;
+            _dragStartImagePoint = startPt;
+            _isPanningCanvas = false;
+          });
+          return;
+        }
+      }
+
       final hit = _hitTestTopAnnotation(startPt, viewport.scale);
       if (hit != null) {
         widget.onSelectAnnotation?.call(hit.id);
         setState(() {
+          _activeResizeHandle = null;
           _draggingAnnotationOriginal = hit;
           _draggingAnnotationPreview = hit;
           _dragStartImagePoint = startPt;
@@ -175,6 +334,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
       } else {
         widget.onSelectAnnotation?.call(null);
         setState(() {
+          _activeResizeHandle = null;
           _draggingAnnotationOriginal = null;
           _draggingAnnotationPreview = null;
           _dragStartImagePoint = null;
@@ -203,29 +363,131 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     });
   }
 
+  Rect _updateCropRect(Offset current) {
+    final imgW = widget.captureItem.width.toDouble();
+    final imgH = widget.captureItem.height.toDouble();
+    final clamped = _clampToImage(current);
+    final start = _cropStartPoint!;
+    final initial = _cropInitialRect;
+    const minSize = 10.0;
+
+    if (_cropDragMode == _CropDragMode.create || initial == null) {
+      return Rect.fromPoints(start, clamped);
+    }
+
+    if (_cropDragMode == _CropDragMode.move) {
+      final delta = clamped - start;
+      final maxLeft = math.max(0.0, imgW - initial.width);
+      final maxTop = math.max(0.0, imgH - initial.height);
+      final nextLeft = (initial.left + delta.dx).clamp(0.0, maxLeft);
+      final nextTop = (initial.top + delta.dy).clamp(0.0, maxTop);
+      return Rect.fromLTWH(nextLeft, nextTop, initial.width, initial.height);
+    }
+
+    var left = initial.left;
+    var top = initial.top;
+    var right = initial.right;
+    var bottom = initial.bottom;
+
+    switch (_cropDragMode) {
+      case _CropDragMode.topLeft:
+        left = clamped.dx.clamp(0.0, right - minSize);
+        top = clamped.dy.clamp(0.0, bottom - minSize);
+        break;
+      case _CropDragMode.topRight:
+        right = clamped.dx.clamp(left + minSize, imgW);
+        top = clamped.dy.clamp(0.0, bottom - minSize);
+        break;
+      case _CropDragMode.bottomLeft:
+        left = clamped.dx.clamp(0.0, right - minSize);
+        bottom = clamped.dy.clamp(top + minSize, imgH);
+        break;
+      case _CropDragMode.bottomRight:
+        right = clamped.dx.clamp(left + minSize, imgW);
+        bottom = clamped.dy.clamp(top + minSize, imgH);
+        break;
+      case _CropDragMode.top:
+        top = clamped.dy.clamp(0.0, bottom - minSize);
+        break;
+      case _CropDragMode.bottom:
+        bottom = clamped.dy.clamp(top + minSize, imgH);
+        break;
+      case _CropDragMode.left:
+        left = clamped.dx.clamp(0.0, right - minSize);
+        break;
+      case _CropDragMode.right:
+        right = clamped.dx.clamp(left + minSize, imgW);
+        break;
+      case _CropDragMode.create:
+      case _CropDragMode.move:
+        break;
+    }
+    return Rect.fromLTRB(left, top, right, bottom);
+  }
+
+  Offset _applyShiftSnap(AnnotationTool tool, Offset start, Offset current) {
+    if (!HardwareKeyboard.instance.isShiftPressed) return current;
+    final dx = current.dx - start.dx;
+    final dy = current.dy - start.dy;
+    switch (tool) {
+      case AnnotationTool.rectangle:
+      case AnnotationTool.ellipse:
+      case AnnotationTool.redaction:
+      case AnnotationTool.blur:
+        final size = math.max(dx.abs(), dy.abs());
+        return Offset(
+          start.dx + (dx >= 0 ? size : -size),
+          start.dy + (dy >= 0 ? size : -size),
+        );
+      case AnnotationTool.arrow:
+        final dist = math.sqrt(dx * dx + dy * dy);
+        if (dist < 1) return current;
+        final rawAngle = math.atan2(dy, dx);
+        const step = math.pi / 4;
+        final snappedAngle = (rawAngle / step).round() * step;
+        return Offset(
+          start.dx + dist * math.cos(snappedAngle),
+          start.dy + dist * math.sin(snappedAngle),
+        );
+      case AnnotationTool.select:
+      case AnnotationTool.pen:
+      case AnnotationTool.highlighter:
+      case AnnotationTool.text:
+      case AnnotationTool.stepCounter:
+        return current;
+    }
+  }
+
   /// 드래그 진행 처리:
-  /// 펜/형광펜은 모든 경유점을 누적하고, 사각형·화살표·보안 가림·블러는 시작점과 현재 끝점만 유지합니다.
+  /// 펜/형광펜은 모든 경유점을 누적하고, 사각형·타원·화살표·보안 가림·블러는 시작점과 현재 끝점만 유지합니다.
   void _handlePanUpdate(
     DragUpdateDetails details,
     CanvasViewportTransform viewport,
   ) {
     if (widget.isCropping) {
-      final start = _cropStartPoint;
-      if (start == null) return;
+      if (_cropStartPoint == null) return;
       final current = viewport.toImageCoordinates(details.localPosition);
-      widget.onCropRectChanged?.call(Rect.fromPoints(start, current));
+      widget.onCropRectChanged?.call(_updateCropRect(current));
       return;
     }
 
     if (widget.selectedTool == AnnotationTool.select) {
       if (_draggingAnnotationOriginal != null && _dragStartImagePoint != null) {
         final current = viewport.toImageCoordinates(details.localPosition);
-        final delta = current - _dragStartImagePoint!;
-        setState(() {
-          _draggingAnnotationPreview = _draggingAnnotationOriginal!.translated(
-            delta,
-          );
-        });
+        if (_activeResizeHandle != null) {
+          setState(() {
+            _draggingAnnotationPreview = _draggingAnnotationOriginal!.resized(
+              _activeResizeHandle!,
+              current,
+            );
+          });
+        } else {
+          final delta = current - _dragStartImagePoint!;
+          setState(() {
+            _draggingAnnotationPreview = _draggingAnnotationOriginal!
+                .translated(delta);
+          });
+        }
       } else if (_isPanningCanvas) {
         setState(() {
           _panOffset = viewport.clampPan(_panOffset + details.delta);
@@ -237,7 +499,8 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     final draft = _activeDraft;
     if (draft == null) return;
 
-    final pt = viewport.toImageCoordinates(details.localPosition);
+    final rawPt = viewport.toImageCoordinates(details.localPosition);
+    final pt = _applyShiftSnap(draft.tool, draft.points.first, rawPt);
     setState(() {
       if (draft.tool == AnnotationTool.pen ||
           draft.tool == AnnotationTool.highlighter) {
@@ -248,10 +511,12 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     });
   }
 
-  /// 드래그 종료 시 임시 초안(`_activeDraft`)이나 이동 미리보기를 확정해 상위 컨트롤러로 전달합니다.
+  /// 드래그 종료 시 임시 초안(`_activeDraft`)이나 이동/리사이즈 미리보기를 확정해 상위 컨트롤러로 전달합니다.
   void _handlePanEnd(DragEndDetails details) {
     if (widget.isCropping) {
       _cropStartPoint = null;
+      _cropInitialRect = null;
+      _cropDragMode = _CropDragMode.create;
       return;
     }
 
@@ -259,6 +524,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
       final preview = _draggingAnnotationPreview;
       final original = _draggingAnnotationOriginal;
       setState(() {
+        _activeResizeHandle = null;
         _draggingAnnotationOriginal = null;
         _draggingAnnotationPreview = null;
         _dragStartImagePoint = null;
@@ -267,9 +533,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
       if (preview != null &&
           original != null &&
           !identical(preview, original) &&
-          preview.points.isNotEmpty &&
-          original.points.isNotEmpty &&
-          preview.points.first != original.points.first) {
+          !listEquals(preview.points, original.points)) {
         widget.onUpdateAnnotation?.call(preview);
       }
       return;
@@ -285,7 +549,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
   }
 
   /// 단순 클릭(탭) 처리:
-  /// 선택 도구는 해당 위치 주석을 선택하고, 번호/텍스트 도구는 클릭 위치에 스탬프나 입력창을 띄웁니다.
+  /// 선택 도구는 해당 위치 주석을 선택하고(텍스트 주석 더블클릭 시 재편집), 번호/텍스트 도구는 클릭 위치에 스탬프나 입력창을 띄웁니다.
   Future<void> _handleTapUp(
     TapUpDetails details,
     CanvasViewportTransform viewport,
@@ -293,9 +557,39 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
     if (widget.isCropping) return;
 
     final imagePt = viewport.toImageCoordinates(details.localPosition);
+    final now = DateTime.now();
+    final hit = _hitTestTopAnnotation(imagePt, viewport.scale);
+    final isDoubleTap =
+        hit != null &&
+        hit.tool == AnnotationTool.text &&
+        _lastTapTime != null &&
+        _lastTapImagePoint != null &&
+        _lastTappedAnnotationId == hit.id &&
+        now.difference(_lastTapTime!) <= const Duration(milliseconds: 450) &&
+        (imagePt - _lastTapImagePoint!).distance <= 24.0;
+
+    _lastTapTime = now;
+    _lastTapImagePoint = imagePt;
+    _lastTappedAnnotationId = hit?.id;
+
+    if (isDoubleTap &&
+        (widget.selectedTool == AnnotationTool.select ||
+            widget.selectedTool == AnnotationTool.text)) {
+      _lastTapTime = null;
+      final editedText = await showTextAnnotationDialog(
+        context,
+        initialText: hit.text ?? '',
+      );
+      if (!mounted) return;
+      if (editedText != null &&
+          editedText.trim().isNotEmpty &&
+          editedText.trim() != (hit.text ?? '')) {
+        widget.onUpdateAnnotation?.call(hit.copyWith(text: editedText.trim()));
+      }
+      return;
+    }
 
     if (widget.selectedTool == AnnotationTool.select) {
-      final hit = _hitTestTopAnnotation(imagePt, viewport.scale);
       widget.onSelectAnnotation?.call(hit?.id);
       return;
     }
@@ -360,6 +654,7 @@ class _AnnotationCanvasState extends State<AnnotationCanvas> {
       case AnnotationTool.pen:
       case AnnotationTool.highlighter:
       case AnnotationTool.rectangle:
+      case AnnotationTool.ellipse:
       case AnnotationTool.arrow:
       case AnnotationTool.redaction:
       case AnnotationTool.blur:

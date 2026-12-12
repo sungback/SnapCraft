@@ -17,7 +17,7 @@ import '../services/ocr_service.dart';
 /// 클립보드 복사 요청 사유
 enum ClipboardCopyReason { manual, redaction, blur, crop }
 
-/// 워크스페이스의 캡쳐 히스토리, 마크업 편집, 자르기, 내보내기 상태를 관리합니다.
+/// 워크스페이스의 캡처 히스토리, 마크업 편집, 자르기, 내보내기 상태를 관리합니다.
 class WorkspaceController extends ChangeNotifier {
   static const int maxHistoryItems = 20;
   static const int maxHistoryBytes = 256 * 1024 * 1024;
@@ -56,6 +56,9 @@ class WorkspaceController extends ChangeNotifier {
   bool _exportSettingsLoading = true;
   bool _exportBusy = false;
   bool _hideWindowDuringCapture = true;
+  int _captureDelaySeconds = 0;
+  int? _countdownRemaining;
+  Timer? _delayTimer;
   bool _disposed = false;
   String _statusMessage = '준비됨 · 상단 버튼 또는 글로벌 단축키로 화면을 캡처하세요.';
 
@@ -69,8 +72,13 @@ class WorkspaceController extends ChangeNotifier {
   Rect? get cropRect => _cropRect;
   bool get isOcrRunning => _isOcrRunning;
   bool get isCapturing => _isCapturing;
+  int get captureDelaySeconds => _captureDelaySeconds;
+  int? get countdownRemaining => _countdownRemaining;
+  bool get isCountingDown => _countdownRemaining != null;
   String? get saveDirectory => _exportSettings.directory;
   bool get autoSaveEnabled => _exportSettings.autoSave;
+  bool get exportHalfScale => _exportSettings.exportHalfScale;
+  bool get beautifyExport => _exportSettings.beautifyExport;
   bool get isExportBusy => _exportSettingsLoading || _exportBusy;
   bool get hideWindowDuringCapture => _hideWindowDuringCapture;
   String get statusMessage => _statusMessage;
@@ -149,12 +157,47 @@ class WorkspaceController extends ChangeNotifier {
 
   void selectColor(Color color) {
     _selectedColor = color;
+    final current = _selectedItem;
+    final selectedId = _selectedAnnotationId;
+    if (current != null && selectedId != null) {
+      final idx = current.annotations.indexWhere((a) => a.id == selectedId);
+      if (idx != -1) {
+        final ann = current.annotations[idx];
+        if (ann.tool != AnnotationTool.redaction &&
+            ann.tool != AnnotationTool.blur &&
+            ann.color != color) {
+          _clipboardRequest++;
+          current.pushUndoSnapshot('${ann.tool.label} 색상 변경');
+          current.annotations[idx] = ann.copyWith(color: color);
+          _statusMessage = '${ann.tool.label} 주석 색상을 변경했습니다.';
+        }
+      }
+    }
     _notify();
   }
 
   void selectStrokeWidth(double width) {
     _strokeWidth = width;
+    final current = _selectedItem;
+    final selectedId = _selectedAnnotationId;
+    var triggerBlurCopy = false;
+    if (current != null && selectedId != null) {
+      final idx = current.annotations.indexWhere((a) => a.id == selectedId);
+      if (idx != -1) {
+        final ann = current.annotations[idx];
+        if (ann.tool != AnnotationTool.redaction && ann.strokeWidth != width) {
+          _clipboardRequest++;
+          current.pushUndoSnapshot('${ann.tool.label} 굵기 변경');
+          current.annotations[idx] = ann.copyWith(strokeWidth: width);
+          _statusMessage = '${ann.tool.label} 주석 굵기를 변경했습니다.';
+          triggerBlurCopy = ann.tool == AnnotationTool.blur;
+        }
+      }
+    }
     _notify();
+    if (triggerBlurCopy) {
+      unawaited(copyToClipboard(reason: ClipboardCopyReason.blur));
+    }
   }
 
   void selectAnnotation(String? id) {
@@ -178,6 +221,69 @@ class WorkspaceController extends ChangeNotifier {
     );
   }
 
+  /// 지연 캡처 시간(0초 → 3초 → 5초 → 0초)을 순환합니다.
+  void cycleCaptureDelay() {
+    final next = switch (_captureDelaySeconds) {
+      0 => 3,
+      3 => 5,
+      _ => 0,
+    };
+    setCaptureDelay(next);
+  }
+
+  void setCaptureDelay(int seconds) {
+    _captureDelaySeconds = seconds;
+    _statusMessage = seconds == 0
+        ? '지연 캡처가 꺼졌습니다 (즉시 캡처).'
+        : '지연 캡처가 $seconds초로 설정되었습니다.';
+    _notify();
+  }
+
+  void cancelPendingCapture() {
+    if (_delayTimer == null && _countdownRemaining == null) return;
+    _delayTimer?.cancel();
+    _delayTimer = null;
+    _countdownRemaining = null;
+    _statusMessage = '지연 캡처가 취소되었습니다.';
+    _notify();
+  }
+
+  Future<void> toggleExportHalfScale() async {
+    if (_exportSettingsLoading || _exportBusy) return;
+    final next = !_exportSettings.exportHalfScale;
+    try {
+      await _exportSettings.setExportHalfScale(next);
+      if (_disposed) return;
+      _statusMessage = next
+          ? 'Retina 1x(50%) 축소 내보내기가 켜졌습니다.'
+          : '원본 해상도 내보내기로 복원되었습니다.';
+      _notify();
+    } catch (e) {
+      if (!_disposed) {
+        _statusMessage = '1x 축소 설정 실패: $e';
+        _notify();
+      }
+    }
+  }
+
+  Future<void> toggleBeautifyExport() async {
+    if (_exportSettingsLoading || _exportBusy) return;
+    final next = !_exportSettings.beautifyExport;
+    try {
+      await _exportSettings.setBeautifyExport(next);
+      if (_disposed) return;
+      _statusMessage = next
+          ? '내보내기 배경 패딩·그림자 꾸미기가 켜졌습니다.'
+          : '내보내기 배경 꾸미기가 꺼졌습니다.';
+      _notify();
+    } catch (e) {
+      if (!_disposed) {
+        _statusMessage = '배경 꾸미기 설정 실패: $e';
+        _notify();
+      }
+    }
+  }
+
   Future<void> loadExportSettings() async {
     try {
       await _exportSettings.load();
@@ -199,15 +305,54 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   /// 화면 캡처를 실행하고, 완료되면 히스토리 추가·클립보드 자동 복사·(옵션 켜짐 시) 자동 저장까지 이어서 처리합니다.
+  /// 지연 캡처가 설정되어 있으면 카운트다운 후 실행합니다.
   Future<void> triggerCapture(CaptureMode mode) async {
-    if (_isCapturing) return;
+    if (_isCapturing || isCountingDown) return;
+
+    if (_captureDelaySeconds > 0) {
+      final modeName = switch (mode) {
+        CaptureMode.region => '영역 캡처',
+        CaptureMode.screen => '전체 화면 캡처',
+        CaptureMode.window => '창 캡처',
+      };
+      _countdownRemaining = _captureDelaySeconds;
+      _statusMessage = '$_countdownRemaining초 후 $modeName 시작... (ESC로 취소)';
+      _notify();
+
+      _delayTimer?.cancel();
+      _delayTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (_disposed) {
+          timer.cancel();
+          _delayTimer = null;
+          return;
+        }
+        final remaining = (_countdownRemaining ?? 1) - 1;
+        if (remaining <= 0) {
+          timer.cancel();
+          _delayTimer = null;
+          _countdownRemaining = null;
+          unawaited(_executeCapture(mode));
+        } else {
+          _countdownRemaining = remaining;
+          _statusMessage = '$remaining초 후 $modeName 시작... (ESC로 취소)';
+          _notify();
+        }
+      });
+      return;
+    }
+
+    await _executeCapture(mode);
+  }
+
+  Future<void> _executeCapture(CaptureMode mode) async {
+    if (_isCapturing || _disposed) return;
     _clipboardRequest++;
 
     _isCapturing = true;
     _isCropping = false;
     _cropRect = null;
     _selectedAnnotationId = null;
-    _statusMessage = '화면 캡쳐 진행 중... (ESC 키를 누르면 취소됩니다)';
+    _statusMessage = '화면 캡처 진행 중... (ESC 키를 누르면 취소됩니다)';
     _notify();
 
     try {
@@ -221,13 +366,13 @@ class WorkspaceController extends ChangeNotifier {
       }
 
       if (item == null) {
-        _statusMessage = '캡쳐가 취소되었습니다.';
+        _statusMessage = '캡처가 취소되었습니다.';
       } else {
         final trimmed = addCaptureItem(item);
         _statusMessage =
             '${item.modeLabel} 완료 (${item.resolutionLabel}) · '
             '${item.copiedToClipboard ? '클립보드에 자동 복사되었습니다.' : '클립보드 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.'}'
-            '${trimmed ? ' · 보관 한도에 도달해 오래된 캡쳐를 정리했습니다.' : ''}';
+            '${trimmed ? ' · 보관 한도에 도달해 오래된 캡처를 정리했습니다.' : ''}';
       }
       _notify();
 
@@ -238,6 +383,8 @@ class WorkspaceController extends ChangeNotifier {
           final savedPath = await _exportService.saveToFile(
             item,
             directory: _exportSettings.directory!,
+            halfScale: _exportSettings.exportHalfScale,
+            beautify: _exportSettings.beautifyExport,
           );
           if (!_disposed && savedPath != null) {
             _statusMessage = '$_statusMessage · 자동 저장 완료: $savedPath';
@@ -252,7 +399,7 @@ class WorkspaceController extends ChangeNotifier {
       }
     } catch (error) {
       if (!_disposed) {
-        _statusMessage = '캡쳐에 실패했습니다. 화면 기록 권한을 확인한 후 다시 시도하세요. ($error)';
+        _statusMessage = '캡처에 실패했습니다. 화면 기록 권한을 확인한 후 다시 시도하세요. ($error)';
         _notify();
       }
     } finally {
@@ -372,11 +519,17 @@ class WorkspaceController extends ChangeNotifier {
     final idx = current.annotations.indexWhere((a) => a.id == updated.id);
     if (idx == -1) return;
     _clipboardRequest++;
-    current.pushUndoSnapshot('${updated.tool.label} 이동');
+    current.pushUndoSnapshot('${updated.tool.label} 수정');
     current.annotations[idx] = updated;
     _selectedAnnotationId = updated.id;
-    _statusMessage = '${updated.tool.label} 주석을 이동했습니다.';
+    _statusMessage = '${updated.tool.label} 주석을 수정했습니다.';
     _notify();
+
+    if (updated.tool == AnnotationTool.redaction) {
+      unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
+    } else if (updated.tool == AnnotationTool.blur) {
+      unawaited(copyToClipboard(reason: ClipboardCopyReason.blur));
+    }
   }
 
   void deleteSelectedAnnotation([String? id]) {
@@ -554,6 +707,8 @@ class WorkspaceController extends ChangeNotifier {
       final text = await _exportService.copyForAgent(
         current,
         template: template,
+        halfScale: _exportSettings.exportHalfScale,
+        beautify: _exportSettings.beautifyExport,
       );
       if (_disposed || text == null) return false;
       _statusMessage = '에이전트용 프롬프트가 클립보드에 복사되었습니다.';
@@ -592,6 +747,8 @@ class WorkspaceController extends ChangeNotifier {
     final ok = await _exportService.copyToClipboard(
       current,
       shouldCopy: isCurrent,
+      halfScale: _exportSettings.exportHalfScale,
+      beautify: _exportSettings.beautifyExport,
     );
     if (!isCurrent()) return false;
 
@@ -671,7 +828,7 @@ class WorkspaceController extends ChangeNotifier {
       if (_exportSettings.autoSave) {
         await _exportSettings.setAutoSave(false);
         if (_disposed) return;
-        _statusMessage = '캡쳐 시 자동 저장을 껐습니다.';
+        _statusMessage = '캡처 시 자동 저장을 껐습니다.';
       } else {
         if (_exportSettings.directory == null) {
           if (Platform.isMacOS) await FilePicker.skipEntitlementsChecks();
@@ -683,7 +840,7 @@ class WorkspaceController extends ChangeNotifier {
         }
         await _exportSettings.setAutoSave(true);
         if (_disposed) return;
-        _statusMessage = '캡쳐 시 자동 저장 켜짐: ${_exportSettings.directory}';
+        _statusMessage = '캡처 시 자동 저장 켜짐: ${_exportSettings.directory}';
       }
       _notify();
     } catch (e) {
@@ -709,6 +866,8 @@ class WorkspaceController extends ChangeNotifier {
       final savedPath = await _exportService.saveToFile(
         current,
         directory: directory,
+        halfScale: _exportSettings.exportHalfScale,
+        beautify: _exportSettings.beautifyExport,
       );
       if (_disposed || savedPath == null) return null;
 
@@ -742,7 +901,7 @@ class WorkspaceController extends ChangeNotifier {
         _selectedItem = _history[nextIdx];
       }
     }
-    _statusMessage = '캡쳐 항목을 목록에서 삭제했습니다.';
+    _statusMessage = '캡처 항목을 목록에서 삭제했습니다.';
     _notify();
     _releaseCapture(item);
     unawaited(_exportService.purgeClipboardFilesForItem(item.id));
@@ -751,6 +910,8 @@ class WorkspaceController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _delayTimer?.cancel();
+    _delayTimer = null;
     _clipboardRequest++;
     for (final item in _history) {
       _releaseCapture(item);

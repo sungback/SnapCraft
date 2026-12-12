@@ -37,7 +37,7 @@ void main() {
     await settings.load();
     expect(settings.directory, isNull);
 
-    const directory = '/폴더 이름/캡쳐 ';
+    const directory = '/폴더 이름/캡처 ';
     await settings.setDirectory(directory);
     expect(settings.directory, directory);
     final preferences = await SharedPreferences.getInstance();
@@ -65,7 +65,7 @@ void main() {
     final settings = ExportSettingsService();
     await settings.load();
     expect(settings.directory, isNull);
-    await settings.setDirectory('/캡쳐');
+    await settings.setDirectory('/캡처');
     await settings.setDirectory(' \t ');
     expect(settings.directory, isNull);
     expect(
@@ -94,7 +94,7 @@ void main() {
     await expectLater(settings.setAutoSave(true), throwsStateError);
     expect(settings.autoSave, isFalse);
 
-    await settings.setDirectory('/캡쳐');
+    await settings.setDirectory('/캡처');
     await settings.setAutoSave(true);
     expect(settings.autoSave, isTrue);
 

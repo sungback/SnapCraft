@@ -36,7 +36,7 @@ void main() {
       final toolbar = tester.widget<TopToolbar>(find.byType(TopToolbar));
       toolbar.onTriggerCapture(CaptureMode.region);
       await tester.pumpAndSettle();
-      expect(find.textContaining('캡쳐에 실패했습니다.'), findsOneWidget);
+      expect(find.textContaining('캡처에 실패했습니다.'), findsOneWidget);
       expect(
         tester.widget<TopToolbar>(find.byType(TopToolbar)).isCapturing,
         isFalse,
@@ -50,9 +50,9 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1180, 780));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const SnapCraftApp());
-    expect(find.text('영역 캡쳐'), findsOneWidget);
+    expect(find.text('영역 캡처'), findsOneWidget);
     expect(find.text('전체 화면'), findsOneWidget);
-    expect(find.text('창 캡쳐'), findsOneWidget);
+    expect(find.text('창 캡처'), findsOneWidget);
   });
 
   test('UpdateService semantic version comparison', () {

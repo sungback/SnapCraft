@@ -132,19 +132,27 @@ class CaptureCanvasPainter extends CustomPainter {
     final handlePaint = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.fill;
-    for (final corner in [
-      bounds.topLeft,
-      bounds.topRight,
-      bounds.bottomLeft,
-      bounds.bottomRight,
-    ]) {
-      final handleRect = Rect.fromCenter(
-        center: corner,
-        width: handleSize,
-        height: handleSize,
-      );
-      canvas.drawRect(handleRect, handlePaint);
-      canvas.drawRect(handleRect, selectPaint);
+    final handleCenters = selected.isResizable
+        ? selected.resizeHandles.values
+        : [
+            bounds.topLeft,
+            bounds.topRight,
+            bounds.bottomLeft,
+            bounds.bottomRight,
+          ];
+    for (final corner in handleCenters) {
+      if (selected.tool == AnnotationTool.arrow) {
+        canvas.drawCircle(corner, handleSize * 0.65, handlePaint);
+        canvas.drawCircle(corner, handleSize * 0.65, selectPaint);
+      } else {
+        final handleRect = Rect.fromCenter(
+          center: corner,
+          width: handleSize,
+          height: handleSize,
+        );
+        canvas.drawRect(handleRect, handlePaint);
+        canvas.drawRect(handleRect, selectPaint);
+      }
     }
   }
 
@@ -224,6 +232,25 @@ class CaptureCanvasPainter extends CustomPainter {
       clamped.bottomRight - Offset(0, handleLength),
       handlePaint,
     );
+
+    final edgeHandleSize = 5.0 / scale;
+    final edgeHandleFill = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    for (final center in [
+      clamped.topCenter,
+      clamped.bottomCenter,
+      clamped.centerLeft,
+      clamped.centerRight,
+    ]) {
+      final r = Rect.fromCenter(
+        center: center,
+        width: edgeHandleSize,
+        height: edgeHandleSize,
+      );
+      canvas.drawRect(r, edgeHandleFill);
+      canvas.drawRect(r, borderPaint);
+    }
   }
 
   @override
