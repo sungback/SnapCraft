@@ -72,8 +72,15 @@ void main() {
   });
 
   tearDown(() async {
-    if (await tempDir.exists()) {
-      await tempDir.delete(recursive: true);
+    for (var attempt = 0; attempt < 5; attempt++) {
+      if (!await tempDir.exists()) break;
+      try {
+        await tempDir.delete(recursive: true);
+        break;
+      } on FileSystemException {
+        if (attempt == 4) break;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
     }
   });
 
@@ -299,6 +306,7 @@ void main() {
       final loaded = await controller.ensureItemImageLoaded(oldest);
       expect(loaded, isTrue);
       expect(oldest.isImageLoaded, isTrue);
+      await controller.flushPersistence();
     });
 
     testWidgets('HistorySidebar는 풀해상도가 내려간 항목도 썸네일로 정상 렌더링한다', (
