@@ -34,6 +34,9 @@ class CaptureCanvasPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final image = captureItem.decodedImageOrNull;
+    if (image == null) return;
+
     final scaledRect = Rect.fromLTWH(
       imageOrigin.dx,
       imageOrigin.dy,
@@ -62,7 +65,7 @@ class CaptureCanvasPainter extends CustomPainter {
 
     SceneRenderer.paintCaptureScene(
       canvas: canvas,
-      image: captureItem.decodedImage,
+      image: image,
       annotations: renderedAnnotations,
       activeAnnotation: activeAnnotation,
     );

@@ -9,6 +9,7 @@ import 'hotkey_service.dart';
 
 typedef ShowWindowCallback = Future<void> Function();
 typedef TriggerCaptureCallback = Future<void> Function(CaptureMode mode);
+typedef BeforeQuitCallback = Future<void> Function();
 
 /// macOS 메뉴바 / Windows 시스템 트레이 아이콘과 우클릭 컨텍스트 메뉴를 관리하는 서비스
 class TrayService {
@@ -21,6 +22,7 @@ class TrayService {
   bool _closeToTray = true;
   ShowWindowCallback? _onShowWindow;
   TriggerCaptureCallback? _onTriggerCapture;
+  BeforeQuitCallback? _onBeforeQuit;
 
   TrayIcon? _trayIcon;
   Menu? _menu;
@@ -34,9 +36,11 @@ class TrayService {
   Future<void> init({
     required ShowWindowCallback onShowWindow,
     required TriggerCaptureCallback onTriggerCapture,
+    BeforeQuitCallback? onBeforeQuit,
   }) async {
     _onShowWindow = onShowWindow;
     _onTriggerCapture = onTriggerCapture;
+    _onBeforeQuit = onBeforeQuit;
 
     await _loadPreferences();
 
@@ -167,7 +171,7 @@ class TrayService {
   }
 
   @visibleForTesting
-  void handleMenuAction(String key) {
+  Future<void> handleMenuAction(String key) async {
     switch (key) {
       case 'capture_screen':
         _onTriggerCapture?.call(CaptureMode.screen);
@@ -182,6 +186,9 @@ class TrayService {
         _onShowWindow?.call();
         break;
       case 'quit':
+        try {
+          await _onBeforeQuit?.call();
+        } catch (_) {}
         dispose();
         exit(0);
     }

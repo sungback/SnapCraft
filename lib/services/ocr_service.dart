@@ -122,7 +122,7 @@ try {
   /// `CaptureItem`(현재 편집된 마크업 포함)에서 텍스트를 추출합니다.
   /// 주석이 그려져 있거나 원본 파일이 삭제될 수 있는 경우 임시 스냅샷 PNG를 만들어 분석한 뒤 `finally`에서 삭제합니다.
   Future<String?> recognizeText(CaptureItem item) async {
-    String imagePathToUse = item.filePath;
+    String imagePathToUse = item.effectiveFilePath;
     File? tempOcrFile;
 
     try {
@@ -135,13 +135,25 @@ try {
         );
         await tempOcrFile.writeAsBytes(pngBytes, flush: true);
         imagePathToUse = tempOcrFile.path;
-      } else if (item.originalBytes.isNotEmpty) {
+      } else if (item.hasOriginalBytesInMemory) {
         // 원본 항목이 OCR 도중 삭제/크롭되더라도 안전하게 읽을 수 있도록 스냅샷을 사용한다.
         tempOcrFile = File(
           '${tempDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
         );
         await tempOcrFile.writeAsBytes(item.originalBytes, flush: true);
         imagePathToUse = tempOcrFile.path;
+      } else {
+        final sourceFile = File(item.effectiveFilePath);
+        if (await sourceFile.exists()) {
+          tempOcrFile = File(
+            '${tempDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
+          );
+          await tempOcrFile.writeAsBytes(
+            await sourceFile.readAsBytes(),
+            flush: true,
+          );
+          imagePathToUse = tempOcrFile.path;
+        }
       }
 
       return await extractTextFromPath(imagePathToUse);

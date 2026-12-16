@@ -8,6 +8,7 @@ import 'package:window_manager/window_manager.dart';
 import 'controllers/update_coordinator.dart';
 import 'controllers/workspace_controller.dart';
 import 'models/annotation.dart';
+import 'models/capture_item.dart';
 import 'services/agent_template_service.dart';
 import 'services/export_service.dart';
 import 'services/hotkey_service.dart';
@@ -136,6 +137,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       if (TrayService.instance.closeToTray) {
         await windowManager.hide();
       } else {
+        await _controller.flushPersistence();
         TrayService.instance.dispose();
         exit(0);
       }
@@ -166,11 +168,14 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     await TrayService.instance.init(
       onShowWindow: _showAppWindow,
       onTriggerCapture: (mode) => _controller.triggerCapture(mode),
+      onBeforeQuit: _controller.flushPersistence,
     );
     if (!mounted) return;
     await _updateCoordinator.init();
     if (!mounted) return;
     await AgentTemplateService.instance.load();
+    if (!mounted) return;
+    await _controller.loadPersistedHistory();
     if (!mounted) return;
     setState(() {});
 
@@ -377,7 +382,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       builder: (context, _) {
         final current = _controller.selectedItem;
 
-        if (_isPinned && current != null) {
+        if (_isPinned && current != null && current.isImageLoaded) {
           return PinnedCaptureView(
             captureItem: current,
             selectedTool: _controller.selectedTool,
@@ -600,6 +605,8 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
                                     onTriggerCapture:
                                         _controller.triggerCapture,
                                   )
+                                : !current.isImageLoaded
+                                ? _buildLoadingCanvasPlaceholder(current)
                                 : AnnotationCanvas(
                                     key: _canvasKey,
                                     captureItem: current,
@@ -641,6 +648,39 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildLoadingCanvasPlaceholder(CaptureItem item) {
+    final thumb = item.thumbnailImage;
+    return Center(
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (thumb != null)
+            Opacity(
+              opacity: 0.35,
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: RawImage(
+                  image: thumb,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+          const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(strokeWidth: 2.5),
+              SizedBox(height: 12),
+              Text(
+                '이미지 불러오는 중...',
+                style: TextStyle(fontSize: 13, color: Colors.white70),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

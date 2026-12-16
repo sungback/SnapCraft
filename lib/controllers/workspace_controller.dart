@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../services/capture_files.dart';
 import '../services/capture_service.dart';
 import '../services/export_service.dart';
 import '../services/export_settings_service.dart';
+import '../services/history_storage_service.dart';
 import '../services/ocr_service.dart';
 
 /// 클립보드 복사 요청 사유
@@ -21,22 +23,33 @@ enum ClipboardCopyReason { manual, redaction, blur, crop }
 class WorkspaceController extends ChangeNotifier {
   static const int maxHistoryItems = 20;
   static const int maxHistoryBytes = 256 * 1024 * 1024;
+  static const int maxDecodedInMemory = 3;
 
   WorkspaceController({
     ExportSettingsService? exportSettings,
     CaptureService? captureService,
     ExportService? exportService,
     OcrService? ocrService,
+    HistoryStorageService? historyStorage,
   }) : _exportSettings = exportSettings ?? ExportSettingsService(),
        _captureService = captureService ?? CaptureService.instance,
        _exportService = exportService ?? ExportService.instance,
-       _ocrService = ocrService ?? OcrService.instance;
+       _ocrService = ocrService ?? OcrService.instance,
+       _historyStorage =
+           historyStorage ??
+           (Platform.environment.containsKey('FLUTTER_TEST')
+               ? null
+               : HistoryStorageService.instance);
 
   final ExportSettingsService _exportSettings;
   final CaptureService _captureService;
   final ExportService _exportService;
   final OcrService _ocrService;
+  final HistoryStorageService? _historyStorage;
   final List<CaptureItem> _history = [];
+  final List<String> _decodedLru = <String>[];
+  final Map<String, Future<bool>> _loadingImages = <String, Future<bool>>{};
+  final Set<Future<void>> _persistenceTasks = <Future<void>>{};
 
   CaptureItem? _selectedItem;
   String? _selectedAnnotationId;
@@ -95,29 +108,232 @@ class WorkspaceController extends ChangeNotifier {
     unawaited(CaptureFiles.deleteOriginal(item.filePath));
   }
 
-  /// 화면에서 더 이상 쓰지 않는 캡처의 이미지 메모리와 임시 원본 파일을 안전하게 정리합니다.
-  /// 현재 프레임의 `CustomPainter`가 그리기를 마친 뒤 `dispose()`해야 렌더링 중 크래시가 나지 않습니다.
-  void _releaseCapture(CaptureItem item) {
-    // Painters from the previous frame must finish before their image is released.
+  void _disposeUiImagePostFrame(ui.Image? image) {
+    if (image == null) return;
+    try {
+      WidgetsBinding.instance.addPostFrameCallback((_) => image.dispose());
+    } catch (_) {
+      image.dispose();
+    }
+  }
+
+  /// 앱 종료/컨트롤러 해제 시 디스크 영속화 파일은 유지하고 메모리 상의 `ui.Image`만 정리합니다.
+  void _disposeCaptureMemoryOnly(CaptureItem item) {
     try {
       WidgetsBinding.instance.addPostFrameCallback((_) => item.dispose());
     } catch (_) {
       item.dispose();
     }
-    unawaited(CaptureFiles.deleteOriginal(item.filePath));
   }
 
-  /// 히스토리 보관 개수(20개) 또는 메모리 추정치(256MB)를 넘으면 가장 오래된 항목부터 비웁니다.
+  /// 화면에서 더 이상 쓰지 않는 캡처의 이미지 메모리와 임시/영구 파일을 안전하게 정리합니다.
+  /// 현재 프레임의 `CustomPainter`가 그리기를 마친 뒤 `dispose()`해야 렌더링 중 크래시가 나지 않습니다.
+  void _releaseCapture(CaptureItem item) {
+    _decodedLru.remove(item.id);
+    _disposeCaptureMemoryOnly(item);
+    unawaited(CaptureFiles.deleteOriginal(item.filePath));
+    if (item.persistedPath != null && item.persistedPath != item.filePath) {
+      unawaited(CaptureFiles.deleteOriginal(item.persistedPath!));
+    }
+    final storage = _historyStorage;
+    if (storage != null) {
+      _trackPersistenceTask(storage.deleteItemAssets(item.id));
+    }
+  }
+
+  void _trackPersistenceTask(Future<void> task) {
+    late final Future<void> tracked;
+    tracked = task
+        .catchError((Object _) {})
+        .whenComplete(() => _persistenceTasks.remove(tracked));
+    _persistenceTasks.add(tracked);
+  }
+
+  void _scheduleSaveIndex() {
+    final storage = _historyStorage;
+    if (storage == null || _disposed) return;
+    _trackPersistenceTask(
+      storage.saveIndex(
+        items: List<CaptureItem>.of(_history),
+        selectedId: _selectedItem?.id,
+      ),
+    );
+  }
+
+  void _persistItemAndSaveIndex(CaptureItem item) {
+    final storage = _historyStorage;
+    if (storage == null || _disposed) return;
+    _trackPersistenceTask(() async {
+      await storage.persistItemAssets(item);
+      if (_disposed) return;
+      await storage.saveIndex(
+        items: List<CaptureItem>.of(_history),
+        selectedId: _selectedItem?.id,
+      );
+      if (item.persistedPath != null &&
+          item.persistedPath != item.filePath &&
+          item.filePath.contains('snap_craft_captures')) {
+        await CaptureFiles.deleteOriginal(item.filePath);
+      }
+    }());
+  }
+
+  /// 대기 중인 모든 히스토리 영속화 작업이 끝날 때까지 기다립니다.
+  Future<void> flushPersistence() async {
+    while (_persistenceTasks.isNotEmpty) {
+      await Future.wait(_persistenceTasks.toList(growable: false));
+    }
+    await _historyStorage?.flush();
+  }
+
+  void _touchDecodedLru(CaptureItem item) {
+    if (!item.isImageLoaded) return;
+    _decodedLru.remove(item.id);
+    _decodedLru.add(item.id);
+    _evictExcessDecodedImages();
+  }
+
+  void _evictExcessDecodedImages() {
+    while (_decodedLru.length > maxDecodedInMemory) {
+      String? evictId;
+      for (final id in _decodedLru) {
+        if (id != _selectedItem?.id) {
+          evictId = id;
+          break;
+        }
+      }
+      if (evictId == null) break;
+      _decodedLru.remove(evictId);
+
+      CaptureItem? candidate;
+      for (final item in _history) {
+        if (item.id == evictId) {
+          candidate = item;
+          break;
+        }
+      }
+      if (candidate == null || !candidate.isImageLoaded) continue;
+      // 디스크에 복원 가능한 원본 파일이 존재할 때만 풀해상도 메모리를 내립니다.
+      if (!File(candidate.effectiveFilePath).existsSync()) continue;
+
+      final detached = candidate.detachFullImage();
+      _disposeUiImagePostFrame(detached);
+    }
+  }
+
+  /// 지정된 항목의 풀해상도 `ui.Image`가 메모리에 없으면 디스크에서 지연 디코딩합니다.
+  Future<bool> ensureItemImageLoaded(CaptureItem item) {
+    if (_disposed || item.isDisposed) return Future<bool>.value(false);
+    if (item.isImageLoaded) {
+      _touchDecodedLru(item);
+      return Future<bool>.value(true);
+    }
+    final pending = _loadingImages[item.id];
+    if (pending != null) return pending;
+
+    late final Future<bool> loadTask;
+    loadTask = () async {
+      try {
+        final file = File(item.effectiveFilePath);
+        if (!await file.exists()) {
+          if (!_disposed && _selectedItem?.id == item.id) {
+            _statusMessage = '캡처 원본 파일을 찾을 수 없습니다.';
+            _notify();
+          }
+          return false;
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) return false;
+        final decoded = await CaptureFiles.decodeImage(bytes);
+        if (_disposed ||
+            item.isDisposed ||
+            !_history.any((e) => e.id == item.id)) {
+          decoded.dispose();
+          return false;
+        }
+        item.attachDecodedImage(decoded, originalBytes: bytes);
+        _touchDecodedLru(item);
+        _notify();
+        return true;
+      } catch (e) {
+        if (!_disposed && _selectedItem?.id == item.id) {
+          _statusMessage = '이미지 불러오기 실패: $e';
+          _notify();
+        }
+        return false;
+      } finally {
+        _loadingImages.remove(item.id);
+      }
+    }();
+    _loadingImages[item.id] = loadTask;
+    return loadTask;
+  }
+
+  /// 앱 시작 시 영구 저장소에서 최근 캡처 히스토리와 마크업을 복원합니다.
+  /// 비선택 항목은 썸네일만 로드하고, 선택된 항목 1개만 풀해상도로 디코딩합니다.
+  Future<void> loadPersistedHistory() async {
+    final storage = _historyStorage;
+    if (storage == null || _disposed) return;
+
+    final loaded = await storage.loadHistory();
+    if (_disposed) {
+      for (final item in loaded.items) {
+        item.dispose();
+      }
+      return;
+    }
+
+    final existingIds = _history.map((e) => e.id).toSet();
+    for (final item in loaded.items) {
+      if (existingIds.contains(item.id) ||
+          _history.length >= maxHistoryItems) {
+        item.dispose();
+        continue;
+      }
+      _history.add(item);
+      existingIds.add(item.id);
+    }
+
+    if (_selectedItem == null && _history.isNotEmpty) {
+      CaptureItem target = _history.first;
+      if (loaded.selectedId != null) {
+        for (final item in _history) {
+          if (item.id == loaded.selectedId) {
+            target = item;
+            break;
+          }
+        }
+      }
+      _selectedItem = target;
+      _notify();
+      await ensureItemImageLoaded(target);
+    } else {
+      _notify();
+    }
+
+    _trackPersistenceTask(
+      storage.cleanOrphanFiles(_history.map((e) => e.id).toSet()),
+    );
+  }
+
+  /// 히스토리 보관 개수(20개) 또는 디스크 백업이 없는 메모리 전용 항목의 바이트 한도(256MB)를 넘으면 가장 오래된 항목부터 비웁니다.
   /// 단, 현재 선택된 항목이 지워지면 가장 최신 항목으로 선택을 옮깁니다.
   bool _trimHistory() {
-    int size(CaptureItem item) =>
-        item.originalBytes.length + item.width * item.height * 4;
-    var bytes = _history.fold<int>(0, (total, item) => total + size(item));
+    int inMemoryOnlySize(CaptureItem item) {
+      if (item.persistedPath != null || _historyStorage != null) return 0;
+      if (!item.isImageLoaded && !item.hasOriginalBytesInMemory) return 0;
+      return item.originalBytes.length + item.width * item.height * 4;
+    }
+
+    var bytes = _history.fold<int>(
+      0,
+      (total, item) => total + inMemoryOnlySize(item),
+    );
     var trimmed = false;
     while (_history.length > 1 &&
         (_history.length > maxHistoryItems || bytes > maxHistoryBytes)) {
       final oldest = _history.removeLast();
-      bytes -= size(oldest);
+      bytes -= inMemoryOnlySize(oldest);
       if (_selectedItem?.id == oldest.id) {
         _selectedItem = _history.first;
       }
@@ -140,7 +356,13 @@ class WorkspaceController extends ChangeNotifier {
     _cropRect = null;
     _selectedAnnotationId = null;
     _selectedItem = item;
+    if (item.isImageLoaded) {
+      _touchDecodedLru(item);
+    } else {
+      unawaited(ensureItemImageLoaded(item));
+    }
     _notify();
+    _scheduleSaveIndex();
   }
 
   void selectTool(AnnotationTool tool) {
@@ -170,6 +392,7 @@ class WorkspaceController extends ChangeNotifier {
           current.pushUndoSnapshot('${ann.tool.label} 색상 변경');
           current.annotations[idx] = ann.copyWith(color: color);
           _statusMessage = '${ann.tool.label} 주석 색상을 변경했습니다.';
+          _scheduleSaveIndex();
         }
       }
     }
@@ -191,6 +414,7 @@ class WorkspaceController extends ChangeNotifier {
           current.annotations[idx] = ann.copyWith(strokeWidth: width);
           _statusMessage = '${ann.tool.label} 주석 굵기를 변경했습니다.';
           triggerBlurCopy = ann.tool == AnnotationTool.blur;
+          _scheduleSaveIndex();
         }
       }
     }
@@ -301,7 +525,10 @@ class WorkspaceController extends ChangeNotifier {
     _history.insert(0, item);
     _selectedItem = item;
     _selectedAnnotationId = null;
-    return _trimHistory();
+    _touchDecodedLru(item);
+    final trimmed = _trimHistory();
+    _persistItemAndSaveIndex(item);
+    return trimmed;
   }
 
   /// 화면 캡처를 실행하고, 완료되면 히스토리 추가·클립보드 자동 복사·(옵션 켜짐 시) 자동 저장까지 이어서 처리합니다.
@@ -503,6 +730,7 @@ class WorkspaceController extends ChangeNotifier {
     _selectedAnnotationId = annotation.id;
     _statusMessage = '${annotation.tool.label} 주석이 추가되었습니다.';
     _notify();
+    _scheduleSaveIndex();
 
     if (annotation.tool == AnnotationTool.redaction) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
@@ -524,6 +752,7 @@ class WorkspaceController extends ChangeNotifier {
     _selectedAnnotationId = updated.id;
     _statusMessage = '${updated.tool.label} 주석을 수정했습니다.';
     _notify();
+    _scheduleSaveIndex();
 
     if (updated.tool == AnnotationTool.redaction) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
@@ -546,6 +775,7 @@ class WorkspaceController extends ChangeNotifier {
     }
     _statusMessage = '${removed.tool.label} 주석을 삭제했습니다.';
     _notify();
+    _scheduleSaveIndex();
   }
 
   void undo() {
@@ -558,6 +788,7 @@ class WorkspaceController extends ChangeNotifier {
     _syncSelection(current);
     _statusMessage = '실행 취소됨 (${previous.actionLabel})';
     _notify();
+    _scheduleSaveIndex();
   }
 
   void redo() {
@@ -570,6 +801,7 @@ class WorkspaceController extends ChangeNotifier {
     _syncSelection(current);
     _statusMessage = '다시 실행됨 (${next.actionLabel})';
     _notify();
+    _scheduleSaveIndex();
   }
 
   void clearAnnotations() {
@@ -581,6 +813,7 @@ class WorkspaceController extends ChangeNotifier {
     _selectedAnnotationId = null;
     _statusMessage = '모든 마크업 주석을 초기화했습니다.';
     _notify();
+    _scheduleSaveIndex();
   }
 
   void toggleCrop() {
@@ -638,6 +871,7 @@ class WorkspaceController extends ChangeNotifier {
         return;
       }
       _history[idx] = cropped;
+      _touchDecodedLru(cropped);
       _trimHistory();
       _selectedItem = cropped;
       _selectedAnnotationId = null;
@@ -647,6 +881,7 @@ class WorkspaceController extends ChangeNotifier {
       _notify();
 
       _releaseCapture(current);
+      _persistItemAndSaveIndex(cropped);
       unawaited(copyToClipboard(reason: ClipboardCopyReason.crop));
     } catch (e) {
       if (!_disposed) {
@@ -904,6 +1139,11 @@ class WorkspaceController extends ChangeNotifier {
     _statusMessage = '캡처 항목을 목록에서 삭제했습니다.';
     _notify();
     _releaseCapture(item);
+    _scheduleSaveIndex();
+    final nextSelected = _selectedItem;
+    if (nextSelected != null && !nextSelected.isImageLoaded) {
+      unawaited(ensureItemImageLoaded(nextSelected));
+    }
     unawaited(_exportService.purgeClipboardFilesForItem(item.id));
   }
 
@@ -913,8 +1153,9 @@ class WorkspaceController extends ChangeNotifier {
     _delayTimer?.cancel();
     _delayTimer = null;
     _clipboardRequest++;
+    _decodedLru.clear();
     for (final item in _history) {
-      _releaseCapture(item);
+      _disposeCaptureMemoryOnly(item);
     }
     _history.clear();
     super.dispose();

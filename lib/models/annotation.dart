@@ -81,6 +81,64 @@ class AnnotationItem {
     );
   }
 
+  /// JSON 직렬화(히스토리 영속화 저장용)
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'tool': tool.name,
+      'color': color.toARGB32(),
+      'strokeWidth': strokeWidth,
+      'points': points
+          .map((p) => <double>[p.dx, p.dy])
+          .toList(growable: false),
+      if (text != null) 'text': text,
+    };
+  }
+
+  /// JSON 역직렬화. 알 수 없는 도구명이나 손상된 데이터는 예외 대신 `null`을 반환합니다.
+  static AnnotationItem? fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final toolName = json['tool'];
+    final colorValue = json['color'];
+    final strokeWidthValue = json['strokeWidth'];
+    final rawPoints = json['points'];
+    final rawText = json['text'];
+
+    if (id is! String ||
+        id.isEmpty ||
+        toolName is! String ||
+        colorValue is! num ||
+        strokeWidthValue is! num ||
+        rawPoints is! List) {
+      return null;
+    }
+
+    final tool = AnnotationTool.values.asNameMap()[toolName];
+    if (tool == null) return null;
+
+    final points = <Offset>[];
+    for (final entry in rawPoints) {
+      if (entry is! List || entry.length < 2) return null;
+      final dx = entry[0];
+      final dy = entry[1];
+      if (dx is! num || dy is! num) return null;
+      points.add(Offset(dx.toDouble(), dy.toDouble()));
+    }
+
+    if (rawText != null && rawText is! String) {
+      return null;
+    }
+
+    return AnnotationItem(
+      id: id,
+      tool: tool,
+      color: Color(colorValue.toInt()),
+      strokeWidth: strokeWidthValue.toDouble(),
+      points: List<Offset>.unmodifiable(points),
+      text: rawText as String?,
+    );
+  }
+
   /// 모든 좌표를 지정된 오프셋만큼 이동한 복사본을 반환합니다(선택 도구로 주석 드래그 이동 시 사용).
   AnnotationItem translated(Offset delta) {
     return copyWith(

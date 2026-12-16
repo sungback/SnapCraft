@@ -143,11 +143,19 @@ class HistorySidebar extends StatelessWidget {
                                 child: Container(
                                   height: 105,
                                   color: Colors.black38,
-                                  child: RawImage(
-                                    image: item.decodedImage,
-                                    fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.low,
-                                  ),
+                                  child: item.thumbnailImage != null
+                                      ? RawImage(
+                                          image: item.thumbnailImage,
+                                          fit: BoxFit.contain,
+                                          filterQuality: FilterQuality.low,
+                                        )
+                                      : const Center(
+                                          child: Icon(
+                                            Icons.image_outlined,
+                                            size: 28,
+                                            color: Colors.white24,
+                                          ),
+                                        ),
                                 ),
                               ),
                               const SizedBox(height: 7),
