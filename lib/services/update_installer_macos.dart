@@ -16,6 +16,7 @@ class MacUpdateInstaller {
     required String archivePath,
     required Directory updateDir,
     required void Function(double progress, String status) onProgress,
+    Future<void> Function()? onBeforeExit,
   }) async {
     if (archivePath.toLowerCase().endsWith('.dmg')) {
       onProgress(0.95, '설치 이미지(.dmg)를 여는 중...');
@@ -114,6 +115,10 @@ class MacUpdateInstaller {
       mode: ProcessStartMode.detached,
       workingDirectory: updateDir.path,
     );
+
+    try {
+      await onBeforeExit?.call();
+    } catch (_) {}
 
     exit(0);
   }

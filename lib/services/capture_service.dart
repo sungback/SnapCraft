@@ -86,6 +86,8 @@ class CaptureService {
   Future<CaptureItem?> capture(
     CaptureMode mode, {
     bool hideAppWindow = true,
+    bool halfScale = false,
+    bool beautify = false,
   }) async {
     // 실행 중인 다른 캡처가 있으면 중복 실행을 막음
     if (_isCapturing) return null;
@@ -164,6 +166,8 @@ class CaptureService {
       // 캡처 직후 클립보드에 이미지 + 파일 경로 자동 복사
       item.copiedToClipboard = await ExportService.instance.copyToClipboard(
         item,
+        halfScale: halfScale,
+        beautify: beautify,
       );
       completed = true;
 

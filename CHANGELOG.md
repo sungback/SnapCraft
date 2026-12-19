@@ -2,6 +2,17 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.45
+- 히스토리 영속화 · 업데이트 안정성 강화:
+  - 인앱 업데이트 설치 후 `exit(0)` 직전에 대기 중인 히스토리 영속화 플러시 및 트레이 정리를 수행하는 `onBeforeExit` 훅 추가
+  - 에셋 저장 성공 항목만 `index.json`에 기록해 댕글링 참조를 방지하고, LRU 축출에서 동기 `existsSync()` 제거 및 미영속 항목의 256MB 방어선 복구
+- 보안 가림 · 블러 디스크 원본 잔존 방지:
+  - 보안 가림(`redaction`)·블러(`blur`) 추가/수정/삭제/Undo/Redo 시 디스크 `images/`·`thumbs/`를 병합(또는 복원)된 PNG로 원자적 덮어쓰기하고 `index.json`에서 민감 주석 제외(세션 내 Undo/Redo는 유지)
+- 캡처 · 핀 모드 UX 및 Windows OCR · 구조 개선:
+  - 캡처 직후 자동 복사에 `1x 축소`/`배경 꾸미기` 옵션을 반영하고, 핀 고정 모드(`PinnedCaptureView`)에서도 복사/실행 취소/줌/도구 단축키 및 `ESC` 해제 지원
+  - Windows 네이티브 WinRT OCR 채널(`snap_craft/ocr`) 추가(미구현 시 PowerShell 폴백 유지)
+  - `WorkspaceController`에서 `HistoryStore`·`ExportCoordinator`를 분리해 책임 경계 개선 및 패치 의존성 업그레이드
+
 ## v1.0.44
 - 캡처 히스토리 · 마크업 영속화 (`HistoryStorageService`):
   - 최근 캡처 원본 PNG, 360px 경량 썸네일, 마크업(주석) 메타데이터(`index.json`)를 `Application Support/history`에 원자적으로 저장하여 앱 재시작 및 인앱 업데이트 후에도 작업 내역을 그대로 복원

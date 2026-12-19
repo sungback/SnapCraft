@@ -160,6 +160,60 @@ void main() {
   );
 
   test(
+    'capture auto-copy forwards halfScale and beautify options to clipboard',
+    () async {
+      final fixture = await capture(annotated: false);
+      final previous = ScreenCapturerPlatform.instance;
+      Uint8List? copiedBytes;
+      ScreenCapturerPlatform.instance = _CapturePlatform(
+        _SystemCapture((path) async {
+          await File(path).writeAsBytes(fixture.originalBytes);
+        }),
+      );
+      const window = MethodChannel('window_manager');
+      const clipboard = MethodChannel('snap_craft/clipboard');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(window, (call) async {
+            if (call.method == 'isVisible') return false;
+            return null;
+          });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(clipboard, (call) async {
+            if (call.method == 'copyImageAndFile') {
+              copiedBytes = (call.arguments as Map)['bytes'] as Uint8List;
+              return true;
+            }
+            return null;
+          });
+      addTearDown(() {
+        fixture.dispose();
+        ScreenCapturerPlatform.instance = previous;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(window, null);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(clipboard, null);
+      });
+
+      final item = await CaptureService.instance.capture(
+        CaptureMode.region,
+        halfScale: true,
+        beautify: true,
+      );
+      expect(item, isNotNull);
+      if (Platform.isMacOS || Platform.isWindows) {
+        expect(item!.copiedToClipboard, isTrue);
+        expect(copiedBytes, isNotNull);
+        final decoded = await CaptureFiles.decodeImage(copiedBytes!);
+        addTearDown(decoded.dispose);
+        // 32x32 + 36*2 beautify padding = 104x104, then halfScale -> 52x52
+        expect(decoded.width, 52);
+        expect(decoded.height, 52);
+      }
+      item!.dispose();
+    },
+  );
+
+  test(
     'in-flight PNG export survives capture disposal and preserves annotations',
     () async {
       final item = await capture();

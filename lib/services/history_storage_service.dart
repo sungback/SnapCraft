@@ -26,6 +26,7 @@ class HistoryStorageService {
 
   Future<void> _writeQueue = Future<void>.value();
   final Set<Future<void>> _pendingAssetWrites = <Future<void>>{};
+  final Map<String, Future<void>> _itemWriteChains = <String, Future<void>>{};
   ({List<Map<String, dynamic>> items, String? selectedId})? _pendingIndex;
   Future<void>? _scheduledIndexFlush;
 
@@ -103,17 +104,52 @@ class HistoryStorageService {
     return byteData?.buffer.asUint8List();
   }
 
-  /// 단일 캡처 항목의 원본 PNG 및 썸네일 PNG를 영구 저장소에 기록합니다.
-  Future<void> persistItemAssets(CaptureItem item) {
+  Future<void> _writeBytesAtomic(File target, Uint8List bytes) async {
+    final tmpFile = File('${target.path}.tmp');
+    await tmpFile.writeAsBytes(bytes, flush: true);
+    try {
+      await tmpFile.rename(target.path);
+    } on FileSystemException {
+      if (await target.exists()) {
+        await target.delete();
+      }
+      await tmpFile.rename(target.path);
+    }
+  }
+
+  /// 단일 캡처 항목의 원본(또는 보안 가림/블러 병합) PNG 및 썸네일 PNG를 영구 저장소에 직렬화·원자적으로 기록합니다.
+  Future<void> persistItemAssets(
+    CaptureItem item, {
+    Uint8List? imageBytesOverride,
+    bool forceOverwrite = false,
+  }) {
+    final previous = _itemWriteChains[item.id] ?? Future<void>.value();
     late final Future<void> task;
-    task = _persistItemAssetsImpl(item).whenComplete(() {
-      _pendingAssetWrites.remove(task);
-    });
+    task = previous
+        .catchError((Object _) {})
+        .then(
+          (_) => _persistItemAssetsImpl(
+            item,
+            imageBytesOverride: imageBytesOverride,
+            forceOverwrite: forceOverwrite,
+          ),
+        )
+        .whenComplete(() {
+          _pendingAssetWrites.remove(task);
+          if (identical(_itemWriteChains[item.id], task)) {
+            _itemWriteChains.remove(item.id);
+          }
+        });
+    _itemWriteChains[item.id] = task;
     _pendingAssetWrites.add(task);
     return task;
   }
 
-  Future<void> _persistItemAssetsImpl(CaptureItem item) async {
+  Future<void> _persistItemAssetsImpl(
+    CaptureItem item, {
+    Uint8List? imageBytesOverride,
+    bool forceOverwrite = false,
+  }) async {
     try {
       final layout = await _ensureLayout();
       final sep = Platform.pathSeparator;
@@ -121,12 +157,12 @@ class HistoryStorageService {
       final imageFile = File('${layout.images.path}$sep$baseName');
       final thumbFile = File('${layout.thumbs.path}$sep$baseName');
 
-      Uint8List? sourceBytes;
-      if (item.hasOriginalBytesInMemory) {
+      Uint8List? sourceBytes = imageBytesOverride;
+      if (sourceBytes == null && item.hasOriginalBytesInMemory) {
         sourceBytes = item.originalBytes;
       }
 
-      if (!await imageFile.exists()) {
+      if (forceOverwrite || !await imageFile.exists()) {
         if (sourceBytes == null) {
           final src = File(item.effectiveFilePath);
           if (await src.exists()) {
@@ -136,12 +172,12 @@ class HistoryStorageService {
         if (sourceBytes == null || sourceBytes.isEmpty) {
           return;
         }
-        await imageFile.writeAsBytes(sourceBytes, flush: true);
+        await _writeBytesAtomic(imageFile, sourceBytes);
       }
 
       item.persistedPath = imageFile.path;
 
-      if (!await thumbFile.exists()) {
+      if (forceOverwrite || !await thumbFile.exists()) {
         sourceBytes ??= await imageFile.readAsBytes();
         if (sourceBytes.isNotEmpty) {
           final thumbImage = await decodeThumbnailFromBytes(
@@ -152,14 +188,15 @@ class HistoryStorageService {
           try {
             final thumbBytes = await _encodePng(thumbImage);
             if (thumbBytes != null && thumbBytes.isNotEmpty) {
-              await thumbFile.writeAsBytes(thumbBytes, flush: true);
+              await _writeBytesAtomic(thumbFile, thumbBytes);
             }
           } catch (_) {
             thumbImage.dispose();
             rethrow;
           }
           if (!item.isDisposed &&
-              (item.thumbnailImage == null ||
+              (forceOverwrite ||
+                  item.thumbnailImage == null ||
                   identical(item.thumbnailImage, item.decodedImageOrNull))) {
             item.attachThumbnailImage(thumbImage);
           } else {
@@ -201,6 +238,11 @@ class HistoryStorageService {
             'capturedAt': item.capturedAt.toIso8601String(),
             'mode': item.mode.name,
             'annotations': item.annotations
+                .where(
+                  (a) =>
+                      a.tool != AnnotationTool.redaction &&
+                      a.tool != AnnotationTool.blur,
+                )
                 .map((a) => a.toJson())
                 .toList(growable: false),
           },

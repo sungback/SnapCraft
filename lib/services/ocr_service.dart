@@ -81,10 +81,36 @@ try {
     }
 
     if (Platform.isWindows) {
-      return extractWindowsTextWithRunner(filePath, Process.run);
+      return extractWindowsTextWithChannelOrFallback(
+        filePath,
+        runProcess: Process.run,
+      );
     }
 
     throw UnsupportedError('화면 텍스트 추출(로컬 OCR)은 macOS 및 Windows에서 지원됩니다.');
+  }
+
+  /// Windows에서 네이티브 WinRT OCR 채널(`snap_craft/ocr`)을 우선 호출하고,
+  /// 채널 미구현(`MissingPluginException`) 환경에서는 PowerShell 스크립트로 폴백합니다.
+  @visibleForTesting
+  Future<String?> extractWindowsTextWithChannelOrFallback(
+    String filePath, {
+    ProcessRunner? runProcess,
+  }) async {
+    final normalizedPath = normalizeWindowsPath(filePath);
+    try {
+      final text = await _channel.invokeMethod<String>('recognizeText', {
+        'path': normalizedPath,
+      });
+      return text?.trim();
+    } on PlatformException catch (e) {
+      throw StateError('텍스트 추출 실패: ${e.message ?? e.code}');
+    } on MissingPluginException {
+      return extractWindowsTextWithRunner(
+        filePath,
+        runProcess ?? Process.run,
+      );
+    }
   }
 
   @visibleForTesting

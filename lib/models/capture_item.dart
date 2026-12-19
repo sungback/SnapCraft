@@ -136,6 +136,11 @@ class CaptureItem {
   bool get canUndo => undoStack.isNotEmpty;
   bool get canRedo => redoStack.isNotEmpty;
 
+  /// 보안 가림(redaction) 또는 블러(blur) 등 원본을 차폐하는 민감 주석 포함 여부
+  bool get hasSensitiveAnnotations => annotations.any(
+    (a) => a.tool == AnnotationTool.redaction || a.tool == AnnotationTool.blur,
+  );
+
   /// 현재 주석 목록을 실행 취소 스냅샷으로 저장하고 redo 스택을 비웁니다.
   void pushUndoSnapshot(String actionLabel) {
     undoStack.add(

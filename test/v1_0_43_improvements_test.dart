@@ -406,6 +406,32 @@ void main() {
       expect(copied, 1);
     });
 
+    testWidgets('PinnedCaptureView attaches provided canvasKey', (
+      tester,
+    ) async {
+      final item = (await tester.runAsync(
+        () => _createTestCaptureItem(width: 200, height: 120),
+      ))!;
+      addTearDown(item.dispose);
+      final canvasKey = GlobalKey<AnnotationCanvasState>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PinnedCaptureView(
+            canvasKey: canvasKey,
+            captureItem: item,
+            selectedTool: AnnotationTool.pen,
+            selectedColor: Colors.red,
+            strokeWidth: 5.0,
+            onAddAnnotation: (_) {},
+            onUnpin: () {},
+          ),
+        ),
+      );
+
+      expect(canvasKey.currentState, isNotNull);
+    });
+
     testWidgets('HistorySidebar collapse button invokes callback', (
       tester,
     ) async {

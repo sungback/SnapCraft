@@ -7,11 +7,19 @@ import '../theme/app_colors.dart';
 class UpdateDialog extends StatefulWidget {
   final ReleaseInfo? initialReleaseInfo;
   final Future<ReleaseInfo?> Function()? checkForUpdateOverride;
+  final Future<void> Function()? onBeforeExit;
+  final Future<void> Function(
+    ReleaseInfo release, {
+    required void Function(double progress, String status) onProgress,
+    Future<void> Function()? onBeforeExit,
+  })? installUpdateOverride;
 
   const UpdateDialog({
     super.key,
     this.initialReleaseInfo,
     this.checkForUpdateOverride,
+    this.onBeforeExit,
+    this.installUpdateOverride,
   });
 
   @override
@@ -82,7 +90,10 @@ class _UpdateDialogState extends State<UpdateDialog> {
     });
 
     try {
-      await UpdateService.instance.downloadAndInstallUpdate(
+      final installFn =
+          widget.installUpdateOverride ??
+          UpdateService.instance.downloadAndInstallUpdate;
+      await installFn(
         info,
         onProgress: (progress, status) {
           if (!mounted) return;
@@ -91,6 +102,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
             _statusText = status;
           });
         },
+        onBeforeExit: widget.onBeforeExit,
       );
       if (mounted) {
         setState(() {

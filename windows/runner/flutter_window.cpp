@@ -7,13 +7,22 @@
 #include <cwctype>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "clipboard_helper.h"
 #include "flutter/generated_plugin_registrant.h"
+#include "ocr_helper.h"
 #include "window_capture.h"
 
 namespace {
+
+constexpr UINT kOcrCompletedMessage = WM_APP + 1;
+
+struct OcrCompletionPayload {
+  std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result;
+  WindowsOcrResult ocr_result;
+};
 
 // UTF-8 문자열(Flutter 채널 인자)을 Win32 API용 UTF-16 와이드 문자열로 변환합니다.
 std::wstring Utf8ToWide(const std::string& utf8) {
@@ -173,6 +182,47 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
+  // 3. Windows 로컬 OCR 채널 (`snap_craft/ocr`)
+  // WinRT Windows.Media.Ocr을 백그라운드 스레드에서 실행하고 UI 스레드로 결과를 회신합니다.
+  ocr_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "snap_craft/ocr",
+          &flutter::StandardMethodCodec::GetInstance());
+
+  ocr_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "recognizeText") {
+          const auto* args =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          if (!args) {
+            result->Error("INVALID_ARGS", "Missing map arguments");
+            return;
+          }
+          auto path_it = args->find(flutter::EncodableValue("path"));
+          if (path_it == args->end() ||
+              !std::holds_alternative<std::string>(path_it->second)) {
+            result->Error("INVALID_ARGS", "Missing path");
+            return;
+          }
+          std::wstring path_wide =
+              Utf8ToWide(std::get<std::string>(path_it->second));
+          HWND hwnd = GetHandle();
+          auto* payload = new OcrCompletionPayload{std::move(result), {}};
+          std::thread([hwnd, path_wide = std::move(path_wide), payload]() {
+            payload->ocr_result = RecognizeTextFromImagePath(path_wide);
+            if (!PostMessageW(hwnd, kOcrCompletedMessage, 0,
+                              reinterpret_cast<LPARAM>(payload))) {
+              delete payload;
+            }
+          }).detach();
+        } else {
+          result->NotImplemented();
+        }
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -210,6 +260,20 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case kOcrCompletedMessage: {
+      std::unique_ptr<OcrCompletionPayload> payload(
+          reinterpret_cast<OcrCompletionPayload*>(lparam));
+      if (payload && payload->result) {
+        if (payload->ocr_result.ok) {
+          payload->result->Success(
+              flutter::EncodableValue(payload->ocr_result.text_utf8));
+        } else {
+          payload->result->Error(payload->ocr_result.error_code,
+                                 payload->ocr_result.error_message);
+        }
+      }
+      return 0;
+    }
     case WM_FONTCHANGE:
       if (flutter_controller_) {
         flutter_controller_->engine()->ReloadSystemFonts();

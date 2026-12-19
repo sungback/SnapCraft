@@ -10,6 +10,7 @@ add_executable(${BINARY_NAME} WIN32
   "clipboard_helper.cpp"
   "flutter_window.cpp"
   "main.cpp"
+  "ocr_helper.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "window_capture.cpp"
@@ -37,6 +38,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "runtimeobject.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "shell32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 

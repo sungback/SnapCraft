@@ -88,4 +88,47 @@ void main() {
       expect(find.text('새 버전을 사용할 수 있습니다!'), findsOneWidget);
     },
   );
+
+  testWidgets('업데이트 설치 시 onBeforeExit 콜백이 설치 함수로 전달되어 실행된다', (tester) async {
+    var beforeExitCalled = false;
+    final detected = ReleaseInfo(
+      currentVersion: '1.0.29',
+      latestVersion: '1.0.30',
+      tagName: 'v1.0.30',
+      releaseTitle: 'SnapCraft v1.0.30',
+      releaseNotes: '테스트 릴리즈 노트',
+      htmlUrl: 'https://github.com/sungback/SnapCraft/releases',
+      downloadUrl: 'https://example.com/SnapCraft.zip',
+      assetName: 'SnapCraft.zip',
+      assetSize: 1024,
+      hasUpdate: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UpdateDialog(
+            initialReleaseInfo: detected,
+            onBeforeExit: () async {
+              beforeExitCalled = true;
+            },
+            installUpdateOverride: (
+              release, {
+              required onProgress,
+              onBeforeExit,
+            }) async {
+              expect(release.latestVersion, '1.0.30');
+              await onBeforeExit?.call();
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('지금 업데이트 및 재시작'));
+    await tester.pumpAndSettle();
+
+    expect(beforeExitCalled, isTrue);
+  });
 }

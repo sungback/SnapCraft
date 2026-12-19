@@ -345,5 +345,192 @@ void main() {
       expect(find.byType(RawImage), findsOneWidget);
       expect(find.text('1920x1080'), findsOneWidget);
     });
+
+    test('persistItemAssets 실패 항목은 index.json에 댕글링 참조로 기록되지 않는다', () async {
+      final controller = WorkspaceController(historyStorage: storage);
+      addTearDown(controller.dispose);
+
+      final validItem = await _createCapture(tempDir, 'valid_item');
+      controller.addCaptureItem(validItem);
+      await controller.flushPersistence();
+
+      // 존재하지 않는 원본 파일을 가리키는 실패 항목 추가
+      final brokenImg = (await _makeSolidPng(width: 40, height: 30)).image;
+      final missingItem = CaptureItem(
+        id: 'missing_item',
+        filePath: '${tempDir.path}/does_not_exist.png',
+        decodedImage: brokenImg,
+        width: 40,
+        height: 30,
+        capturedAt: DateTime.now(),
+        mode: CaptureMode.region,
+      );
+      controller.addCaptureItem(missingItem);
+      await controller.flushPersistence();
+
+      final indexRaw = await File('${historyDir.path}/index.json').readAsString();
+      expect(indexRaw, contains('valid_item'));
+      expect(indexRaw, isNot(contains('missing_item')));
+    });
+
+    test('시작 직후 addCaptureItem 후 loadPersistedHistory가 병합되고 인덱스가 동기화된다', () async {
+      final seedController = WorkspaceController(historyStorage: storage);
+      final persisted = await _createCapture(tempDir, 'old_persisted');
+      seedController.addCaptureItem(persisted);
+      await seedController.flushPersistence();
+      seedController.dispose();
+
+      final controller = WorkspaceController(historyStorage: storage);
+      addTearDown(controller.dispose);
+
+      final fresh = await _createCapture(tempDir, 'new_before_load');
+      controller.addCaptureItem(fresh);
+      await controller.loadPersistedHistory();
+      await controller.flushPersistence();
+
+      expect(
+        controller.history.map((e) => e.id).toList(),
+        ['new_before_load', 'old_persisted'],
+      );
+      expect(controller.selectedItem?.id, 'new_before_load');
+
+      final indexRaw = await File('${historyDir.path}/index.json').readAsString();
+      expect(indexRaw, contains('new_before_load'));
+      expect(indexRaw, contains('old_persisted'));
+    });
+
+    test('보안 가림 적용 시 디스크 이미지/썸네일에 병합 덮어쓰고 index.json에서 제외한다', () async {
+      final controller1 = WorkspaceController(historyStorage: storage);
+      final item = await _createCapture(
+        tempDir,
+        'redact_persist',
+        width: 80,
+        height: 60,
+        color: Colors.white,
+      );
+      controller1.addCaptureItem(item);
+      controller1.addAnnotation(
+        const AnnotationItem(
+          id: 'rect_keep',
+          tool: AnnotationTool.rectangle,
+          color: Colors.blue,
+          strokeWidth: 3.0,
+          points: [Offset(2, 2), Offset(18, 18)],
+        ),
+      );
+      controller1.addAnnotation(
+        const AnnotationItem(
+          id: 'redact_1',
+          tool: AnnotationTool.redaction,
+          color: Colors.black,
+          strokeWidth: 5.0,
+          points: [Offset(20, 15), Offset(60, 45)],
+        ),
+      );
+      await controller1.flushPersistence();
+
+      // index.json에는 비민감 주석만 남고 redaction은 제외된다.
+      final indexRaw = await File('${historyDir.path}/index.json').readAsString();
+      expect(indexRaw, contains('rect_keep'));
+      expect(indexRaw, isNot(contains('redact_1')));
+      expect(indexRaw, isNot(contains('"redaction"')));
+
+      // 디스크 images/thumbs 모두 가림 영역 픽셀이 검정(#000000)으로 병합되어 있어야 한다.
+      Future<void> expectBlackCenterPixel(String path) async {
+        final bytes = await File(path).readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes);
+        final image = (await codec.getNextFrame()).image;
+        try {
+          final rgba = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!.buffer.asUint8List();
+          final cx = image.width ~/ 2;
+          final cy = image.height ~/ 2;
+          final offset = (cy * image.width + cx) * 4;
+          expect(rgba[offset], 0);
+          expect(rgba[offset + 1], 0);
+          expect(rgba[offset + 2], 0);
+        } finally {
+          image.dispose();
+          codec.dispose();
+        }
+      }
+
+      await expectBlackCenterPixel('${historyDir.path}/images/redact_persist.png');
+      await expectBlackCenterPixel('${historyDir.path}/thumbs/redact_persist.png');
+      controller1.dispose();
+
+      // 재시작 후에도 가림이 유지된 이미지와 비민감 주석이 복원된다.
+      final controller2 = WorkspaceController(historyStorage: storage);
+      addTearDown(controller2.dispose);
+      await controller2.loadPersistedHistory();
+      expect(controller2.selectedItem?.id, 'redact_persist');
+      expect(
+        controller2.selectedItem?.annotations.map((a) => a.id).toList(),
+        ['rect_keep'],
+      );
+    });
+
+    test('블러 적용 시 디스크에 병합·인덱스 제외되고 같은 세션 undo 시 원본이 복원된다', () async {
+      final controller = WorkspaceController(historyStorage: storage);
+      addTearDown(controller.dispose);
+
+      // 반쪽은 검정, 반쪽은 흰색인 이미지를 생성해 블러가 픽셀을 바꾸는지 검증
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, 40, 60),
+        Paint()..color = Colors.black,
+      );
+      canvas.drawRect(
+        const Rect.fromLTWH(40, 0, 40, 60),
+        Paint()..color = Colors.white,
+      );
+      final picture = recorder.endRecording();
+      final splitImg = await picture.toImage(80, 60);
+      picture.dispose();
+      final splitBytes = (await splitImg.toByteData(
+        format: ui.ImageByteFormat.png,
+      ))!.buffer.asUint8List();
+      final splitFile = File('${tempDir.path}/blur_persist.png');
+      await splitFile.writeAsBytes(splitBytes, flush: true);
+
+      final item = CaptureItem(
+        id: 'blur_persist',
+        filePath: splitFile.path,
+        originalBytes: splitBytes,
+        decodedImage: splitImg,
+        capturedAt: DateTime.now(),
+        mode: CaptureMode.region,
+      );
+      controller.addCaptureItem(item);
+      await controller.flushPersistence();
+
+      final imagePath = '${historyDir.path}/images/blur_persist.png';
+      final originalOnDisk = await File(imagePath).readAsBytes();
+
+      controller.addAnnotation(
+        const AnnotationItem(
+          id: 'blur_1',
+          tool: AnnotationTool.blur,
+          color: Colors.blue,
+          strokeWidth: 8.0,
+          points: [Offset(20, 10), Offset(60, 50)],
+        ),
+      );
+      await controller.flushPersistence();
+
+      final blurredOnDisk = await File(imagePath).readAsBytes();
+      expect(blurredOnDisk, isNot(equals(originalOnDisk)));
+      final indexRaw = await File('${historyDir.path}/index.json').readAsString();
+      expect(indexRaw, isNot(contains('blur_1')));
+      expect(indexRaw, isNot(contains('"blur"')));
+
+      // 같은 세션에서 undo하면 원본 픽셀이 디스크에 다시 복원된다.
+      controller.undo();
+      await controller.flushPersistence();
+      final restoredOnDisk = await File(imagePath).readAsBytes();
+      expect(restoredOnDisk, equals(originalOnDisk));
+    });
   });
 }

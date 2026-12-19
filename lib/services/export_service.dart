@@ -156,6 +156,64 @@ class ExportService {
     }
   }
 
+  /// 보안 가림(redaction)·블러(blur)만 원본 픽셀에 병합(flatten)한 PNG 바이트를 생성합니다.
+  /// 히스토리 영속화 시 가리기 전 원본이 디스크에 남지 않도록 하는 데 사용됩니다.
+  Future<Uint8List> renderSanitizedPng(CaptureItem item) async {
+    final sensitiveOnly = item.annotations
+        .where(
+          (a) =>
+              a.tool == AnnotationTool.redaction ||
+              a.tool == AnnotationTool.blur,
+        )
+        .toList(growable: false);
+    if (sensitiveOnly.isEmpty) {
+      if (item.hasOriginalBytesInMemory) {
+        return item.originalBytes;
+      }
+      final file = File(item.effectiveFilePath);
+      if (await file.exists()) {
+        return await file.readAsBytes();
+      }
+      throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
+    }
+
+    final existingImage = item.decodedImageOrNull;
+    final ui.Image image;
+    if (existingImage != null) {
+      image = existingImage.clone();
+    } else {
+      final file = File(item.effectiveFilePath);
+      if (!await file.exists()) {
+        throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
+      }
+      image = await CaptureFiles.decodeImage(await file.readAsBytes());
+    }
+
+    final recorder = ui.PictureRecorder();
+    ui.Picture? picture;
+    ui.Image? renderedImage;
+    try {
+      final canvas = Canvas(recorder);
+      paintCaptureScene(
+        canvas: canvas,
+        image: image,
+        annotations: sensitiveOnly,
+      );
+      picture = recorder.endRecording();
+      renderedImage = await picture.toImage(image.width, image.height);
+      final byteData = await renderedImage.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      if (byteData == null) throw StateError('PNG 인코딩 실패');
+      return byteData.buffer.asUint8List();
+    } finally {
+      if (recorder.isRecording) recorder.endRecording().dispose();
+      picture?.dispose();
+      renderedImage?.dispose();
+      image.dispose();
+    }
+  }
+
   /// 원본 캡처본과 현재 마크업을 지정된 Rect 영역(원본 픽셀 좌표계)으로 잘라내어 새 CaptureItem을 반환합니다.
   Future<CaptureItem> cropCapture({
     required CaptureItem item,

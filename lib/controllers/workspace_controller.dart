@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -9,21 +8,22 @@ import 'package:screen_capturer/screen_capturer.dart';
 
 import '../models/annotation.dart';
 import '../models/capture_item.dart';
-import '../services/capture_files.dart';
 import '../services/capture_service.dart';
 import '../services/export_service.dart';
 import '../services/export_settings_service.dart';
 import '../services/history_storage_service.dart';
 import '../services/ocr_service.dart';
+import 'export_coordinator.dart';
+import 'history_store.dart';
 
-/// 클립보드 복사 요청 사유
-enum ClipboardCopyReason { manual, redaction, blur, crop }
+export 'export_coordinator.dart' show ClipboardCopyReason;
 
-/// 워크스페이스의 캡처 히스토리, 마크업 편집, 자르기, 내보내기 상태를 관리합니다.
+/// 워크스페이스의 선택 항목, 캡처 트리거, 마크업 편집, 자르기, OCR 상태를 조율합니다.
+/// 히스토리/LRU/영속화는 [HistoryStore]에, 내보내기/설정/클립보드는 [ExportCoordinator]에 위임합니다.
 class WorkspaceController extends ChangeNotifier {
-  static const int maxHistoryItems = 20;
-  static const int maxHistoryBytes = 256 * 1024 * 1024;
-  static const int maxDecodedInMemory = 3;
+  static const int maxHistoryItems = HistoryStore.maxHistoryItems;
+  static const int maxHistoryBytes = HistoryStore.maxHistoryBytes;
+  static const int maxDecodedInMemory = HistoryStore.maxDecodedInMemory;
 
   WorkspaceController({
     ExportSettingsService? exportSettings,
@@ -31,29 +31,32 @@ class WorkspaceController extends ChangeNotifier {
     ExportService? exportService,
     OcrService? ocrService,
     HistoryStorageService? historyStorage,
-  }) : _exportSettings = exportSettings ?? ExportSettingsService(),
-       _captureService = captureService ?? CaptureService.instance,
+  }) : _captureService = captureService ?? CaptureService.instance,
        _exportService = exportService ?? ExportService.instance,
-       _ocrService = ocrService ?? OcrService.instance,
-       _historyStorage =
-           historyStorage ??
-           (Platform.environment.containsKey('FLUTTER_TEST')
-               ? null
-               : HistoryStorageService.instance);
+       _ocrService = ocrService ?? OcrService.instance {
+    final resolvedStorage =
+        historyStorage ??
+        (Platform.environment.containsKey('FLUTTER_TEST')
+            ? null
+            : HistoryStorageService.instance);
+    _historyStore = HistoryStore(
+      exportService: _exportService,
+      historyStorage: resolvedStorage,
+    );
+    _exportCoordinator = ExportCoordinator(
+      exportSettings: exportSettings ?? ExportSettingsService(),
+      exportService: _exportService,
+    );
+  }
 
-  final ExportSettingsService _exportSettings;
   final CaptureService _captureService;
   final ExportService _exportService;
   final OcrService _ocrService;
-  final HistoryStorageService? _historyStorage;
-  final List<CaptureItem> _history = [];
-  final List<String> _decodedLru = <String>[];
-  final Map<String, Future<bool>> _loadingImages = <String, Future<bool>>{};
-  final Set<Future<void>> _persistenceTasks = <Future<void>>{};
+  late final HistoryStore _historyStore;
+  late final ExportCoordinator _exportCoordinator;
 
   CaptureItem? _selectedItem;
   String? _selectedAnnotationId;
-  int _clipboardRequest = 0;
 
   AnnotationTool _selectedTool = AnnotationTool.pen;
   Color _selectedColor = annotationPaletteColors.first;
@@ -66,16 +69,13 @@ class WorkspaceController extends ChangeNotifier {
   bool _isCapturing = false;
   bool _isApplyingCrop = false;
   bool _isOpeningFile = false;
-  bool _exportSettingsLoading = true;
-  bool _exportBusy = false;
-  bool _hideWindowDuringCapture = true;
   int _captureDelaySeconds = 0;
   int? _countdownRemaining;
   Timer? _delayTimer;
   bool _disposed = false;
   String _statusMessage = '준비됨 · 상단 버튼 또는 글로벌 단축키로 화면을 캡처하세요.';
 
-  List<CaptureItem> get history => List.unmodifiable(_history);
+  List<CaptureItem> get history => _historyStore.items;
   CaptureItem? get selectedItem => _selectedItem;
   String? get selectedAnnotationId => _selectedAnnotationId;
   AnnotationTool get selectedTool => _selectedTool;
@@ -88,12 +88,13 @@ class WorkspaceController extends ChangeNotifier {
   int get captureDelaySeconds => _captureDelaySeconds;
   int? get countdownRemaining => _countdownRemaining;
   bool get isCountingDown => _countdownRemaining != null;
-  String? get saveDirectory => _exportSettings.directory;
-  bool get autoSaveEnabled => _exportSettings.autoSave;
-  bool get exportHalfScale => _exportSettings.exportHalfScale;
-  bool get beautifyExport => _exportSettings.beautifyExport;
-  bool get isExportBusy => _exportSettingsLoading || _exportBusy;
-  bool get hideWindowDuringCapture => _hideWindowDuringCapture;
+  String? get saveDirectory => _exportCoordinator.saveDirectory;
+  bool get autoSaveEnabled => _exportCoordinator.autoSaveEnabled;
+  bool get exportHalfScale => _exportCoordinator.exportHalfScale;
+  bool get beautifyExport => _exportCoordinator.beautifyExport;
+  bool get isExportBusy => _exportCoordinator.isExportBusy;
+  bool get hideWindowDuringCapture =>
+      _exportCoordinator.hideWindowDuringCapture;
   String get statusMessage => _statusMessage;
 
   void _notify() {
@@ -102,267 +103,49 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
-  void _disposeOrphanCapture(CaptureItem? item) {
-    if (item == null) return;
-    item.dispose();
-    unawaited(CaptureFiles.deleteOriginal(item.filePath));
-  }
-
-  void _disposeUiImagePostFrame(ui.Image? image) {
-    if (image == null) return;
-    try {
-      WidgetsBinding.instance.addPostFrameCallback((_) => image.dispose());
-    } catch (_) {
-      image.dispose();
-    }
-  }
-
-  /// 앱 종료/컨트롤러 해제 시 디스크 영속화 파일은 유지하고 메모리 상의 `ui.Image`만 정리합니다.
-  void _disposeCaptureMemoryOnly(CaptureItem item) {
-    try {
-      WidgetsBinding.instance.addPostFrameCallback((_) => item.dispose());
-    } catch (_) {
-      item.dispose();
-    }
-  }
-
-  /// 화면에서 더 이상 쓰지 않는 캡처의 이미지 메모리와 임시/영구 파일을 안전하게 정리합니다.
-  /// 현재 프레임의 `CustomPainter`가 그리기를 마친 뒤 `dispose()`해야 렌더링 중 크래시가 나지 않습니다.
-  void _releaseCapture(CaptureItem item) {
-    _decodedLru.remove(item.id);
-    _disposeCaptureMemoryOnly(item);
-    unawaited(CaptureFiles.deleteOriginal(item.filePath));
-    if (item.persistedPath != null && item.persistedPath != item.filePath) {
-      unawaited(CaptureFiles.deleteOriginal(item.persistedPath!));
-    }
-    final storage = _historyStorage;
-    if (storage != null) {
-      _trackPersistenceTask(storage.deleteItemAssets(item.id));
-    }
-  }
-
-  void _trackPersistenceTask(Future<void> task) {
-    late final Future<void> tracked;
-    tracked = task
-        .catchError((Object _) {})
-        .whenComplete(() => _persistenceTasks.remove(tracked));
-    _persistenceTasks.add(tracked);
-  }
-
-  void _scheduleSaveIndex() {
-    final storage = _historyStorage;
-    if (storage == null || _disposed) return;
-    _trackPersistenceTask(
-      storage.saveIndex(
-        items: List<CaptureItem>.of(_history),
-        selectedId: _selectedItem?.id,
-      ),
-    );
-  }
-
-  void _persistItemAndSaveIndex(CaptureItem item) {
-    final storage = _historyStorage;
-    if (storage == null || _disposed) return;
-    _trackPersistenceTask(() async {
-      await storage.persistItemAssets(item);
-      if (_disposed) return;
-      await storage.saveIndex(
-        items: List<CaptureItem>.of(_history),
-        selectedId: _selectedItem?.id,
-      );
-      if (item.persistedPath != null &&
-          item.persistedPath != item.filePath &&
-          item.filePath.contains('snap_craft_captures')) {
-        await CaptureFiles.deleteOriginal(item.filePath);
-      }
-    }());
-  }
-
-  /// 대기 중인 모든 히스토리 영속화 작업이 끝날 때까지 기다립니다.
-  Future<void> flushPersistence() async {
-    while (_persistenceTasks.isNotEmpty) {
-      await Future.wait(_persistenceTasks.toList(growable: false));
-    }
-    await _historyStorage?.flush();
-  }
-
-  void _touchDecodedLru(CaptureItem item) {
-    if (!item.isImageLoaded) return;
-    _decodedLru.remove(item.id);
-    _decodedLru.add(item.id);
-    _evictExcessDecodedImages();
-  }
-
-  void _evictExcessDecodedImages() {
-    while (_decodedLru.length > maxDecodedInMemory) {
-      String? evictId;
-      for (final id in _decodedLru) {
-        if (id != _selectedItem?.id) {
-          evictId = id;
-          break;
-        }
-      }
-      if (evictId == null) break;
-      _decodedLru.remove(evictId);
-
-      CaptureItem? candidate;
-      for (final item in _history) {
-        if (item.id == evictId) {
-          candidate = item;
-          break;
-        }
-      }
-      if (candidate == null || !candidate.isImageLoaded) continue;
-      // 디스크에 복원 가능한 원본 파일이 존재할 때만 풀해상도 메모리를 내립니다.
-      if (!File(candidate.effectiveFilePath).existsSync()) continue;
-
-      final detached = candidate.detachFullImage();
-      _disposeUiImagePostFrame(detached);
-    }
-  }
-
-  /// 지정된 항목의 풀해상도 `ui.Image`가 메모리에 없으면 디스크에서 지연 디코딩합니다.
-  Future<bool> ensureItemImageLoaded(CaptureItem item) {
-    if (_disposed || item.isDisposed) return Future<bool>.value(false);
-    if (item.isImageLoaded) {
-      _touchDecodedLru(item);
-      return Future<bool>.value(true);
-    }
-    final pending = _loadingImages[item.id];
-    if (pending != null) return pending;
-
-    late final Future<bool> loadTask;
-    loadTask = () async {
-      try {
-        final file = File(item.effectiveFilePath);
-        if (!await file.exists()) {
-          if (!_disposed && _selectedItem?.id == item.id) {
-            _statusMessage = '캡처 원본 파일을 찾을 수 없습니다.';
-            _notify();
-          }
-          return false;
-        }
-        final bytes = await file.readAsBytes();
-        if (bytes.isEmpty) return false;
-        final decoded = await CaptureFiles.decodeImage(bytes);
-        if (_disposed ||
-            item.isDisposed ||
-            !_history.any((e) => e.id == item.id)) {
-          decoded.dispose();
-          return false;
-        }
-        item.attachDecodedImage(decoded, originalBytes: bytes);
-        _touchDecodedLru(item);
-        _notify();
-        return true;
-      } catch (e) {
-        if (!_disposed && _selectedItem?.id == item.id) {
-          _statusMessage = '이미지 불러오기 실패: $e';
-          _notify();
-        }
-        return false;
-      } finally {
-        _loadingImages.remove(item.id);
-      }
-    }();
-    _loadingImages[item.id] = loadTask;
-    return loadTask;
-  }
-
-  /// 앱 시작 시 영구 저장소에서 최근 캡처 히스토리와 마크업을 복원합니다.
-  /// 비선택 항목은 썸네일만 로드하고, 선택된 항목 1개만 풀해상도로 디코딩합니다.
-  Future<void> loadPersistedHistory() async {
-    final storage = _historyStorage;
-    if (storage == null || _disposed) return;
-
-    final loaded = await storage.loadHistory();
-    if (_disposed) {
-      for (final item in loaded.items) {
-        item.dispose();
-      }
-      return;
-    }
-
-    final existingIds = _history.map((e) => e.id).toSet();
-    for (final item in loaded.items) {
-      if (existingIds.contains(item.id) ||
-          _history.length >= maxHistoryItems) {
-        item.dispose();
-        continue;
-      }
-      _history.add(item);
-      existingIds.add(item.id);
-    }
-
-    if (_selectedItem == null && _history.isNotEmpty) {
-      CaptureItem target = _history.first;
-      if (loaded.selectedId != null) {
-        for (final item in _history) {
-          if (item.id == loaded.selectedId) {
-            target = item;
-            break;
-          }
-        }
-      }
-      _selectedItem = target;
-      _notify();
-      await ensureItemImageLoaded(target);
-    } else {
-      _notify();
-    }
-
-    _trackPersistenceTask(
-      storage.cleanOrphanFiles(_history.map((e) => e.id).toSet()),
-    );
-  }
-
-  /// 히스토리 보관 개수(20개) 또는 디스크 백업이 없는 메모리 전용 항목의 바이트 한도(256MB)를 넘으면 가장 오래된 항목부터 비웁니다.
-  /// 단, 현재 선택된 항목이 지워지면 가장 최신 항목으로 선택을 옮깁니다.
-  bool _trimHistory() {
-    int inMemoryOnlySize(CaptureItem item) {
-      if (item.persistedPath != null || _historyStorage != null) return 0;
-      if (!item.isImageLoaded && !item.hasOriginalBytesInMemory) return 0;
-      return item.originalBytes.length + item.width * item.height * 4;
-    }
-
-    var bytes = _history.fold<int>(
-      0,
-      (total, item) => total + inMemoryOnlySize(item),
-    );
-    var trimmed = false;
-    while (_history.length > 1 &&
-        (_history.length > maxHistoryItems || bytes > maxHistoryBytes)) {
-      final oldest = _history.removeLast();
-      bytes -= inMemoryOnlySize(oldest);
-      if (_selectedItem?.id == oldest.id) {
-        _selectedItem = _history.first;
-      }
-      _releaseCapture(oldest);
-      trimmed = true;
-    }
-    return trimmed;
-  }
-
-  void setStatusMessage(String message) {
+  void _setStatus(String message) {
     _statusMessage = message;
     _notify();
   }
 
-  /// 다른 캡처를 선택하면 진행 중이던 자르기와 주석 선택을 초기화하고,
-  /// 이전 항목의 대기 중이던 비동기 클립보드 복사 요청도 세대 번호(`_clipboardRequest`)를 올려 무효화합니다.
+  void setStatusMessage(String message) => _setStatus(message);
+
+  /// 대기 중인 모든 히스토리 영속화 작업이 끝날 때까지 기다립니다.
+  Future<void> flushPersistence() => _historyStore.flushPersistence();
+
+  /// 지정된 항목의 풀해상도 `ui.Image`가 메모리에 없으면 디스크에서 지연 디코딩합니다.
+  Future<bool> ensureItemImageLoaded(CaptureItem item) {
+    return _historyStore.ensureItemImageLoaded(
+      item,
+      selectedIdProvider: () => _selectedItem?.id,
+      onStatusMessage: _setStatus,
+      onUpdated: _notify,
+    );
+  }
+
+  /// 앱 시작 시 영구 저장소에서 최근 캡처 히스토리와 마크업을 복원합니다.
+  Future<void> loadPersistedHistory() {
+    return _historyStore.loadPersistedHistory(
+      currentSelectedProvider: () => _selectedItem,
+      onSelectInitial: (target) => _selectedItem = target,
+      onUpdated: _notify,
+      ensureLoaded: ensureItemImageLoaded,
+    );
+  }
+
   void selectItem(CaptureItem item) {
-    _clipboardRequest++;
+    _exportCoordinator.invalidatePendingClipboard();
     _isCropping = false;
     _cropRect = null;
     _selectedAnnotationId = null;
     _selectedItem = item;
     if (item.isImageLoaded) {
-      _touchDecodedLru(item);
+      _historyStore.touchDecodedLru(item, selectedId: _selectedItem?.id);
     } else {
       unawaited(ensureItemImageLoaded(item));
     }
     _notify();
-    _scheduleSaveIndex();
+    _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
   }
 
   void selectTool(AnnotationTool tool) {
@@ -388,11 +171,11 @@ class WorkspaceController extends ChangeNotifier {
         if (ann.tool != AnnotationTool.redaction &&
             ann.tool != AnnotationTool.blur &&
             ann.color != color) {
-          _clipboardRequest++;
+          _exportCoordinator.invalidatePendingClipboard();
           current.pushUndoSnapshot('${ann.tool.label} 색상 변경');
           current.annotations[idx] = ann.copyWith(color: color);
           _statusMessage = '${ann.tool.label} 주석 색상을 변경했습니다.';
-          _scheduleSaveIndex();
+          _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
         }
       }
     }
@@ -409,12 +192,20 @@ class WorkspaceController extends ChangeNotifier {
       if (idx != -1) {
         final ann = current.annotations[idx];
         if (ann.tool != AnnotationTool.redaction && ann.strokeWidth != width) {
-          _clipboardRequest++;
+          _exportCoordinator.invalidatePendingClipboard();
           current.pushUndoSnapshot('${ann.tool.label} 굵기 변경');
           current.annotations[idx] = ann.copyWith(strokeWidth: width);
           _statusMessage = '${ann.tool.label} 주석 굵기를 변경했습니다.';
           triggerBlurCopy = ann.tool == AnnotationTool.blur;
-          _scheduleSaveIndex();
+          if (triggerBlurCopy) {
+            _historyStore.syncSensitiveItemPersistence(
+              current,
+              selectedIdProvider: () => _selectedItem?.id,
+              onUpdated: _notify,
+            );
+          } else {
+            _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
+          }
         }
       }
     }
@@ -436,16 +227,9 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   void toggleHideWindowDuringCapture() {
-    _hideWindowDuringCapture = !_hideWindowDuringCapture;
-    _notify();
-    unawaited(
-      _exportSettings
-          .setHideWindowDuringCapture(_hideWindowDuringCapture)
-          .catchError((_) {}),
-    );
+    _exportCoordinator.toggleHideWindowDuringCapture(onUpdated: _notify);
   }
 
-  /// 지연 캡처 시간(0초 → 3초 → 5초 → 0초)을 순환합니다.
   void cycleCaptureDelay() {
     final next = switch (_captureDelaySeconds) {
       0 => 3,
@@ -472,67 +256,35 @@ class WorkspaceController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> toggleExportHalfScale() async {
-    if (_exportSettingsLoading || _exportBusy) return;
-    final next = !_exportSettings.exportHalfScale;
-    try {
-      await _exportSettings.setExportHalfScale(next);
-      if (_disposed) return;
-      _statusMessage = next
-          ? 'Retina 1x(50%) 축소 내보내기가 켜졌습니다.'
-          : '원본 해상도 내보내기로 복원되었습니다.';
-      _notify();
-    } catch (e) {
-      if (!_disposed) {
-        _statusMessage = '1x 축소 설정 실패: $e';
-        _notify();
-      }
-    }
-  }
+  Future<void> toggleExportHalfScale() =>
+      _exportCoordinator.toggleExportHalfScale(onStatus: _setStatus);
 
-  Future<void> toggleBeautifyExport() async {
-    if (_exportSettingsLoading || _exportBusy) return;
-    final next = !_exportSettings.beautifyExport;
-    try {
-      await _exportSettings.setBeautifyExport(next);
-      if (_disposed) return;
-      _statusMessage = next
-          ? '내보내기 배경 패딩·그림자 꾸미기가 켜졌습니다.'
-          : '내보내기 배경 꾸미기가 꺼졌습니다.';
-      _notify();
-    } catch (e) {
-      if (!_disposed) {
-        _statusMessage = '배경 꾸미기 설정 실패: $e';
-        _notify();
-      }
-    }
-  }
+  Future<void> toggleBeautifyExport() =>
+      _exportCoordinator.toggleBeautifyExport(onStatus: _setStatus);
 
-  Future<void> loadExportSettings() async {
-    try {
-      await _exportSettings.load();
-      _hideWindowDuringCapture = _exportSettings.hideWindowDuringCapture;
-    } catch (e) {
-      _statusMessage = '저장 폴더 설정을 불러오지 못했습니다: $e';
-    } finally {
-      _exportSettingsLoading = false;
-      _notify();
-    }
-  }
+  Future<void> loadExportSettings() => _exportCoordinator.loadSettings(
+    onStatus: (msg) => _statusMessage = msg,
+    onUpdated: _notify,
+  );
 
   @visibleForTesting
   bool addCaptureItem(CaptureItem item) {
-    _history.insert(0, item);
+    _historyStore.insertFirst(item);
     _selectedItem = item;
     _selectedAnnotationId = null;
-    _touchDecodedLru(item);
-    final trimmed = _trimHistory();
-    _persistItemAndSaveIndex(item);
+    _historyStore.touchDecodedLru(item, selectedId: _selectedItem?.id);
+    final trimmed = _historyStore.trim(
+      selectedId: _selectedItem?.id,
+      onSelectedReplaced: (replacement) => _selectedItem = replacement,
+    );
+    _historyStore.persistItemAndSaveIndex(
+      item,
+      selectedIdProvider: () => _selectedItem?.id,
+      onUpdated: _notify,
+    );
     return trimmed;
   }
 
-  /// 화면 캡처를 실행하고, 완료되면 히스토리 추가·클립보드 자동 복사·(옵션 켜짐 시) 자동 저장까지 이어서 처리합니다.
-  /// 지연 캡처가 설정되어 있으면 카운트다운 후 실행합니다.
   Future<void> triggerCapture(CaptureMode mode) async {
     if (_isCapturing || isCountingDown) return;
 
@@ -573,7 +325,7 @@ class WorkspaceController extends ChangeNotifier {
 
   Future<void> _executeCapture(CaptureMode mode) async {
     if (_isCapturing || _disposed) return;
-    _clipboardRequest++;
+    _exportCoordinator.invalidatePendingClipboard();
 
     _isCapturing = true;
     _isCropping = false;
@@ -585,10 +337,12 @@ class WorkspaceController extends ChangeNotifier {
     try {
       final item = await _captureService.capture(
         mode,
-        hideAppWindow: _hideWindowDuringCapture,
+        hideAppWindow: _exportCoordinator.hideWindowDuringCapture,
+        halfScale: _exportCoordinator.exportHalfScale,
+        beautify: _exportCoordinator.beautifyExport,
       );
       if (_disposed) {
-        _disposeOrphanCapture(item);
+        _historyStore.disposeOrphanCapture(item);
         return;
       }
 
@@ -603,25 +357,11 @@ class WorkspaceController extends ChangeNotifier {
       }
       _notify();
 
-      if (item != null &&
-          _exportSettings.autoSave &&
-          _exportSettings.directory != null) {
-        try {
-          final savedPath = await _exportService.saveToFile(
-            item,
-            directory: _exportSettings.directory!,
-            halfScale: _exportSettings.exportHalfScale,
-            beautify: _exportSettings.beautifyExport,
-          );
-          if (!_disposed && savedPath != null) {
-            _statusMessage = '$_statusMessage · 자동 저장 완료: $savedPath';
-            _notify();
-          }
-        } catch (saveError) {
-          if (!_disposed) {
-            _statusMessage = '$_statusMessage · 자동 저장 실패: $saveError';
-            _notify();
-          }
+      if (item != null) {
+        final suffix = await _exportCoordinator.autoSaveIfEnabled(item);
+        if (suffix != null && !_disposed) {
+          _statusMessage = '$_statusMessage$suffix';
+          _notify();
         }
       }
     } catch (error) {
@@ -635,7 +375,6 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
-  /// 사용자가 고른 외부 이미지 파일을 불러와 새 작업 항목으로 추가합니다.
   Future<void> openImageFile() async {
     if (_isCapturing || _isOpeningFile) return;
     _isOpeningFile = true;
@@ -650,42 +389,38 @@ class WorkspaceController extends ChangeNotifier {
 
       final item = await _captureService.createFromFile(path);
       if (_disposed) {
-        _disposeOrphanCapture(item);
+        _historyStore.disposeOrphanCapture(item);
         return;
       }
       if (item == null) {
-        _statusMessage = '이미지 파일을 불러올 수 없습니다.';
-        _notify();
+        _setStatus('이미지 파일을 불러올 수 없습니다.');
         return;
       }
 
-      _clipboardRequest++;
+      _exportCoordinator.invalidatePendingClipboard();
       _isCropping = false;
       _cropRect = null;
       final trimmed = addCaptureItem(item);
-      _statusMessage =
-          '이미지 열기 완료 (${item.resolutionLabel})'
-          '${trimmed ? ' · 보관 한도에 도달해 오래된 항목을 정리했습니다.' : ''}';
-      _notify();
+      _setStatus(
+        '이미지 열기 완료 (${item.resolutionLabel})'
+        '${trimmed ? ' · 보관 한도에 도달해 오래된 항목을 정리했습니다.' : ''}',
+      );
     } catch (e) {
       if (!_disposed) {
-        _statusMessage = '이미지 열기 실패: $e';
-        _notify();
+        _setStatus('이미지 열기 실패: $e');
       }
     } finally {
       _isOpeningFile = false;
     }
   }
 
-  /// 클립보드에 들어 있는 이미지를 읽어와 새 작업 항목으로 붙여넣습니다.
   Future<void> importFromClipboard() async {
     if (_isCapturing) return;
     try {
       final bytes = await Pasteboard.image;
       if (_disposed) return;
       if (bytes == null || bytes.isEmpty) {
-        _statusMessage = '클립보드에 붙여넣을 이미지가 없습니다.';
-        _notify();
+        _setStatus('클립보드에 붙여넣을 이미지가 없습니다.');
         return;
       }
 
@@ -694,23 +429,22 @@ class WorkspaceController extends ChangeNotifier {
         prefix: 'paste',
       );
       if (_disposed) {
-        _disposeOrphanCapture(item);
+        _historyStore.disposeOrphanCapture(item);
         return;
       }
       if (item == null) return;
 
-      _clipboardRequest++;
+      _exportCoordinator.invalidatePendingClipboard();
       _isCropping = false;
       _cropRect = null;
       final trimmed = addCaptureItem(item);
-      _statusMessage =
-          '클립보드 이미지 붙여넣기 완료 (${item.resolutionLabel})'
-          '${trimmed ? ' · 보관 한도에 도달해 오래된 항목을 정리했습니다.' : ''}';
-      _notify();
+      _setStatus(
+        '클립보드 이미지 붙여넣기 완료 (${item.resolutionLabel})'
+        '${trimmed ? ' · 보관 한도에 도달해 오래된 항목을 정리했습니다.' : ''}',
+      );
     } catch (e) {
       if (!_disposed) {
-        _statusMessage = '클립보드 이미지 불러오기 실패: $e';
-        _notify();
+        _setStatus('클립보드 이미지 불러오기 실패: $e');
       }
     }
   }
@@ -730,14 +464,23 @@ class WorkspaceController extends ChangeNotifier {
     _selectedAnnotationId = annotation.id;
     _statusMessage = '${annotation.tool.label} 주석이 추가되었습니다.';
     _notify();
-    _scheduleSaveIndex();
+    if (annotation.tool == AnnotationTool.redaction ||
+        annotation.tool == AnnotationTool.blur) {
+      _historyStore.syncSensitiveItemPersistence(
+        current,
+        selectedIdProvider: () => _selectedItem?.id,
+        onUpdated: _notify,
+      );
+    } else {
+      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
+    }
 
     if (annotation.tool == AnnotationTool.redaction) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
     } else if (annotation.tool == AnnotationTool.blur) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.blur));
     } else {
-      _clipboardRequest++;
+      _exportCoordinator.invalidatePendingClipboard();
     }
   }
 
@@ -746,13 +489,27 @@ class WorkspaceController extends ChangeNotifier {
     if (current == null) return;
     final idx = current.annotations.indexWhere((a) => a.id == updated.id);
     if (idx == -1) return;
-    _clipboardRequest++;
+    final previous = current.annotations[idx];
+    final touchesSensitive =
+        previous.tool == AnnotationTool.redaction ||
+        previous.tool == AnnotationTool.blur ||
+        updated.tool == AnnotationTool.redaction ||
+        updated.tool == AnnotationTool.blur;
+    _exportCoordinator.invalidatePendingClipboard();
     current.pushUndoSnapshot('${updated.tool.label} 수정');
     current.annotations[idx] = updated;
     _selectedAnnotationId = updated.id;
     _statusMessage = '${updated.tool.label} 주석을 수정했습니다.';
     _notify();
-    _scheduleSaveIndex();
+    if (touchesSensitive) {
+      _historyStore.syncSensitiveItemPersistence(
+        current,
+        selectedIdProvider: () => _selectedItem?.id,
+        onUpdated: _notify,
+      );
+    } else {
+      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
+    }
 
     if (updated.tool == AnnotationTool.redaction) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
@@ -767,7 +524,7 @@ class WorkspaceController extends ChangeNotifier {
     if (current == null || targetId == null) return;
     final idx = current.annotations.indexWhere((a) => a.id == targetId);
     if (idx == -1) return;
-    _clipboardRequest++;
+    _exportCoordinator.invalidatePendingClipboard();
     current.pushUndoSnapshot('${current.annotations[idx].tool.label} 삭제');
     final removed = current.annotations.removeAt(idx);
     if (_selectedAnnotationId == targetId) {
@@ -775,45 +532,79 @@ class WorkspaceController extends ChangeNotifier {
     }
     _statusMessage = '${removed.tool.label} 주석을 삭제했습니다.';
     _notify();
-    _scheduleSaveIndex();
+    if (removed.tool == AnnotationTool.redaction ||
+        removed.tool == AnnotationTool.blur) {
+      _historyStore.syncSensitiveItemPersistence(
+        current,
+        selectedIdProvider: () => _selectedItem?.id,
+        onUpdated: _notify,
+      );
+    } else {
+      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
+    }
   }
 
   void undo() {
     final current = _selectedItem;
     if (current == null) return;
+    final hadSensitive = current.hasSensitiveAnnotations;
     final previous = current.undo();
     if (previous == null) return;
-    _clipboardRequest++;
-    // Undo 후 선택된 주석 ID가 현재 목록에서 사라졌다면 선택 표시도 함께 해제
+    _exportCoordinator.invalidatePendingClipboard();
     _syncSelection(current);
     _statusMessage = '실행 취소됨 (${previous.actionLabel})';
     _notify();
-    _scheduleSaveIndex();
+    if (hadSensitive || current.hasSensitiveAnnotations) {
+      _historyStore.syncSensitiveItemPersistence(
+        current,
+        selectedIdProvider: () => _selectedItem?.id,
+        onUpdated: _notify,
+      );
+    } else {
+      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
+    }
   }
 
   void redo() {
     final current = _selectedItem;
     if (current == null) return;
+    final hadSensitive = current.hasSensitiveAnnotations;
     final next = current.redo();
     if (next == null) return;
-    _clipboardRequest++;
-    // Undo 후 선택된 주석 ID가 현재 목록에서 사라졌다면 선택 표시도 함께 해제
+    _exportCoordinator.invalidatePendingClipboard();
     _syncSelection(current);
     _statusMessage = '다시 실행됨 (${next.actionLabel})';
     _notify();
-    _scheduleSaveIndex();
+    if (hadSensitive || current.hasSensitiveAnnotations) {
+      _historyStore.syncSensitiveItemPersistence(
+        current,
+        selectedIdProvider: () => _selectedItem?.id,
+        onUpdated: _notify,
+      );
+    } else {
+      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
+    }
   }
 
   void clearAnnotations() {
     final current = _selectedItem;
     if (current == null || current.annotations.isEmpty) return;
-    _clipboardRequest++;
+    final hadSensitive = current.hasSensitiveAnnotations;
+    _exportCoordinator.invalidatePendingClipboard();
     current.pushUndoSnapshot('마크업 전체 초기화');
     current.annotations.clear();
     _selectedAnnotationId = null;
     _statusMessage = '모든 마크업 주석을 초기화했습니다.';
     _notify();
-    _scheduleSaveIndex();
+    if (hadSensitive) {
+      _historyStore.syncSensitiveItemPersistence(
+        current,
+        selectedIdProvider: () => _selectedItem?.id,
+        onUpdated: _notify,
+      );
+    } else {
+      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
+    }
   }
 
   void toggleCrop() {
@@ -828,20 +619,16 @@ class WorkspaceController extends ChangeNotifier {
     if (_selectedItem == null) return;
     _isCropping = true;
     _cropRect = null;
-    _statusMessage = '자르기 모드 · 마우스 드래그로 영역을 지정하세요. (Enter: 적용, ESC: 취소)';
-    _notify();
+    _setStatus('자르기 모드 · 마우스 드래그로 영역을 지정하세요. (Enter: 적용, ESC: 취소)');
   }
 
   void cancelCrop() {
     if (!_isCropping) return;
     _isCropping = false;
     _cropRect = null;
-    _statusMessage = '자르기가 취소되었습니다.';
-    _notify();
+    _setStatus('자르기가 취소되었습니다.');
   }
 
-  /// 현재 지정된 `cropRect` 영역으로 이미지와 마크업을 잘라 새 캡처 항목으로 교체합니다.
-  /// 원본을 대체한 뒤 기존 이미지 리소스는 해제하고, 잘라낸 결과를 클립보드에 자동 복사합니다.
   Future<void> applyCrop() async {
     final current = _selectedItem;
     final cropRect = _cropRect;
@@ -849,8 +636,7 @@ class WorkspaceController extends ChangeNotifier {
       return;
     }
     if (cropRect.width < 10 || cropRect.height < 10) {
-      _statusMessage = '자르기 영역이 너무 작습니다 (최소 10x10 px).';
-      _notify();
+      _setStatus('자르기 영역이 너무 작습니다 (최소 10x10 px).');
       return;
     }
 
@@ -861,40 +647,43 @@ class WorkspaceController extends ChangeNotifier {
         cropRect: cropRect,
       );
       if (_disposed || _selectedItem?.id != current.id) {
-        _disposeOrphanCapture(cropped);
+        _historyStore.disposeOrphanCapture(cropped);
         return;
       }
 
-      final idx = _history.indexWhere((e) => e.id == current.id);
+      final idx = _historyStore.indexOfId(current.id);
       if (idx == -1) {
-        _disposeOrphanCapture(cropped);
+        _historyStore.disposeOrphanCapture(cropped);
         return;
       }
-      _history[idx] = cropped;
-      _touchDecodedLru(cropped);
-      _trimHistory();
+      _historyStore.replaceAt(idx, cropped);
+      _historyStore.touchDecodedLru(cropped, selectedId: _selectedItem?.id);
+      _historyStore.trim(
+        selectedId: _selectedItem?.id,
+        onSelectedReplaced: (replacement) => _selectedItem = replacement,
+      );
       _selectedItem = cropped;
       _selectedAnnotationId = null;
       _isCropping = false;
       _cropRect = null;
-      _statusMessage = '이미지를 잘라냈습니다 (${cropped.resolutionLabel}) · 클립보드에 자동 복사 중...';
-      _notify();
+      _setStatus('이미지를 잘라냈습니다 (${cropped.resolutionLabel}) · 클립보드에 자동 복사 중...');
 
-      _releaseCapture(current);
-      _persistItemAndSaveIndex(cropped);
+      _historyStore.releaseCapture(current);
+      _historyStore.persistItemAndSaveIndex(
+        cropped,
+        selectedIdProvider: () => _selectedItem?.id,
+        onUpdated: _notify,
+      );
       unawaited(copyToClipboard(reason: ClipboardCopyReason.crop));
     } catch (e) {
       if (!_disposed) {
-        _statusMessage = '자르기 실패: $e';
-        _notify();
+        _setStatus('자르기 실패: $e');
       }
     } finally {
       _isApplyingCrop = false;
     }
   }
 
-  /// 현재 선택된 캡처에서 텍스트(OCR)를 추출합니다.
-  /// 반환값은 본문 텍스트, 빈 결과 안내, 오류 메시지 중 하나를 담습니다.
   Future<({String? text, String? emptyMessage, String? errorMessage})>
   extractText() async {
     final current = _selectedItem;
@@ -902,8 +691,7 @@ class WorkspaceController extends ChangeNotifier {
       return (text: null, emptyMessage: null, errorMessage: null);
     }
     _isOcrRunning = true;
-    _statusMessage = '화면 텍스트 인식(OCR) 중...';
-    _notify();
+    _setStatus('화면 텍스트 인식(OCR) 중...');
 
     try {
       final text = await _ocrService.recognizeText(current);
@@ -911,8 +699,7 @@ class WorkspaceController extends ChangeNotifier {
         return (text: null, emptyMessage: null, errorMessage: null);
       }
       if (text == null || text.trim().isEmpty) {
-        _statusMessage = '인식된 텍스트가 없습니다.';
-        _notify();
+        _setStatus('인식된 텍스트가 없습니다.');
         return (
           text: null,
           emptyMessage: '화면에서 인식된 텍스트가 없습니다.',
@@ -920,13 +707,11 @@ class WorkspaceController extends ChangeNotifier {
         );
       }
 
-      _statusMessage = '텍스트를 추출하여 클립보드에 복사했습니다 (${text.length}자).';
-      _notify();
+      _setStatus('텍스트를 추출하여 클립보드에 복사했습니다 (${text.length}자).');
       return (text: text, emptyMessage: null, errorMessage: null);
     } catch (e) {
       if (!_disposed) {
-        _statusMessage = '텍스트 추출 실패: $e';
-        _notify();
+        _setStatus('텍스트 추출 실패: $e');
       }
       return (text: null, emptyMessage: null, errorMessage: '텍스트 추출 실패: $e');
     } finally {
@@ -935,216 +720,75 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
-  Future<bool> copyForAgent(String template) async {
+  Future<bool> copyForAgent(String template) {
     final current = _selectedItem;
-    if (current == null) return false;
-    try {
-      final text = await _exportService.copyForAgent(
-        current,
-        template: template,
-        halfScale: _exportSettings.exportHalfScale,
-        beautify: _exportSettings.beautifyExport,
-      );
-      if (_disposed || text == null) return false;
-      _statusMessage = '에이전트용 프롬프트가 클립보드에 복사되었습니다.';
-      _notify();
-      return true;
-    } catch (e) {
-      if (!_disposed) {
-        _statusMessage = '에이전트 복사 실패: $e';
-        _notify();
-      }
-      return false;
-    }
+    if (current == null) return Future<bool>.value(false);
+    return _exportCoordinator.copyForAgent(
+      current,
+      template,
+      onStatus: _setStatus,
+    );
   }
 
-  /// 현재 편집 상태를 클립보드에 복사합니다.
-  /// `_clipboardRequest` 세대 번호를 비교해, 복사 도중 사용자가 다른 캡처를 고르거나 편집을 취소하면 오래된 복사를 중단합니다.
   Future<bool> copyToClipboard({
     ClipboardCopyReason reason = ClipboardCopyReason.manual,
-  }) async {
+  }) {
     final current = _selectedItem;
-    if (current == null) return false;
-    final request = ++_clipboardRequest;
-    bool isCurrent() =>
-        !_disposed &&
-        request == _clipboardRequest &&
-        _selectedItem == current;
-
-    _statusMessage = switch (reason) {
-      ClipboardCopyReason.redaction => '보안 가림 이미지를 클립보드에 자동 복사 중...',
-      ClipboardCopyReason.blur => '블러 이미지를 클립보드에 자동 복사 중...',
-      ClipboardCopyReason.crop => '잘라낸 이미지를 클립보드에 자동 복사 중...',
-      ClipboardCopyReason.manual => '클립보드에 이미지 복사 중...',
-    };
-    _notify();
-
-    final ok = await _exportService.copyToClipboard(
+    if (current == null) return Future<bool>.value(false);
+    return _exportCoordinator.copyToClipboard(
       current,
-      shouldCopy: isCurrent,
-      halfScale: _exportSettings.exportHalfScale,
-      beautify: _exportSettings.beautifyExport,
+      reason: reason,
+      isStillSelected: () => !_disposed && _selectedItem == current,
+      onStatus: _setStatus,
     );
-    if (!isCurrent()) return false;
-
-    _statusMessage = switch (reason) {
-      ClipboardCopyReason.redaction =>
-        ok
-            ? '보안 가림이 반영된 이미지를 클립보드에 자동 복사했습니다.'
-            : '보안 가림 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.',
-      ClipboardCopyReason.blur =>
-        ok
-            ? '블러가 반영된 이미지를 클립보드에 자동 복사했습니다.'
-            : '블러 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.',
-      ClipboardCopyReason.crop =>
-        ok
-            ? '잘라낸 이미지를 클립보드에 자동 복사했습니다.'
-            : '잘라낸 이미지 자동 복사에 실패했습니다. 복사 버튼으로 다시 시도하세요.',
-      ClipboardCopyReason.manual =>
-        ok ? '마크업이 반영된 이미지를 클립보드에 복사했습니다!' : '클립보드 복사에 실패했습니다.',
-    };
-    _notify();
-    return ok;
   }
 
-  /// PNG 자동/기본 저장 폴더를 변경하거나(`clear: false`) 지정 해제(`clear: true`)합니다.
-  Future<void> changeSaveDirectory({bool clear = false}) async {
-    if (_exportSettingsLoading || _exportBusy) return;
-    _exportBusy = true;
-    _notify();
-    try {
-      String? directory;
-      if (!clear) {
-        String? initialDirectory;
-        final previousDirectory = _exportSettings.directory;
-        if (previousDirectory != null) {
-          try {
-            if (await Directory(previousDirectory).exists()) {
-              initialDirectory = previousDirectory;
-            }
-          } on FileSystemException {
-            // A disconnected or inaccessible folder must not block choosing another.
-          }
-        }
-        if (_disposed) return;
-        if (Platform.isMacOS) await FilePicker.skipEntitlementsChecks();
-        directory = await FilePicker.getDirectoryPath(
-          dialogTitle: 'PNG 저장 폴더 지정',
-          initialDirectory: initialDirectory,
-        );
-        if (directory == null || directory.isEmpty || _disposed) return;
-      }
-      final hadAutoSave = _exportSettings.autoSave;
-      await _exportSettings.setDirectory(directory);
-      if (_disposed) return;
-      _statusMessage = directory == null
-          ? (hadAutoSave
-                ? '저장 폴더 지정을 해제하고 자동 저장을 껐습니다.'
-                : '저장 폴더 지정을 해제했습니다.')
-          : 'PNG 저장 폴더: $directory';
-      _notify();
-    } catch (e) {
-      if (!_disposed) {
-        _statusMessage = '저장 폴더 설정 실패: $e';
-        _notify();
-      }
-    } finally {
-      _exportBusy = false;
-      _notify();
-    }
-  }
-
-  /// 캡처 직후 자동 저장 옵션을 켜거나 끕니다. 저장 폴더가 아직 없으면 먼저 폴더 선택 창을 엽니다.
-  Future<void> toggleAutoSave() async {
-    if (_exportSettingsLoading || _exportBusy) return;
-    _exportBusy = true;
-    _notify();
-    try {
-      if (_exportSettings.autoSave) {
-        await _exportSettings.setAutoSave(false);
-        if (_disposed) return;
-        _statusMessage = '캡처 시 자동 저장을 껐습니다.';
-      } else {
-        if (_exportSettings.directory == null) {
-          if (Platform.isMacOS) await FilePicker.skipEntitlementsChecks();
-          final directory = await FilePicker.getDirectoryPath(
-            dialogTitle: '자동 저장할 PNG 폴더 지정',
-          );
-          if (directory == null || directory.isEmpty || _disposed) return;
-          await _exportSettings.setDirectory(directory);
-        }
-        await _exportSettings.setAutoSave(true);
-        if (_disposed) return;
-        _statusMessage = '캡처 시 자동 저장 켜짐: ${_exportSettings.directory}';
-      }
-      _notify();
-    } catch (e) {
-      if (!_disposed) {
-        _statusMessage = '자동 저장 설정 실패: $e';
-        _notify();
-      }
-    } finally {
-      _exportBusy = false;
-      _notify();
-    }
-  }
-
-  /// 현재 캡처(마크업 포함)를 PNG 파일로 저장합니다. `chooseLocation`이 true면 매번 저장 위치를 물어봅니다.
-  Future<String?> saveToFile({bool chooseLocation = false}) async {
-    final current = _selectedItem;
-    if (current == null || _exportSettingsLoading || _exportBusy) return null;
-    final directory = chooseLocation ? null : _exportSettings.directory;
-    _exportBusy = true;
-    _notify();
-
-    try {
-      final savedPath = await _exportService.saveToFile(
-        current,
-        directory: directory,
-        halfScale: _exportSettings.exportHalfScale,
-        beautify: _exportSettings.beautifyExport,
+  Future<void> changeSaveDirectory({bool clear = false}) =>
+      _exportCoordinator.changeSaveDirectory(
+        clear: clear,
+        onStatus: _setStatus,
+        onUpdated: _notify,
       );
-      if (_disposed || savedPath == null) return null;
 
-      _statusMessage = '파일 저장 완료: $savedPath';
-      _notify();
-      return savedPath;
-    } catch (e) {
-      if (!_disposed) {
-        _statusMessage = '파일 저장 실패: $e · PNG 저장 옵션에서 폴더를 변경하거나 다른 위치에 저장하세요.';
-        _notify();
-      }
-      return null;
-    } finally {
-      _exportBusy = false;
-      _notify();
-    }
+  Future<void> toggleAutoSave() => _exportCoordinator.toggleAutoSave(
+    onStatus: _setStatus,
+    onUpdated: _notify,
+  );
+
+  Future<String?> saveToFile({bool chooseLocation = false}) {
+    final current = _selectedItem;
+    if (current == null) return Future<String?>.value(null);
+    return _exportCoordinator.saveToFile(
+      current,
+      chooseLocation: chooseLocation,
+      onStatus: _setStatus,
+      onUpdated: _notify,
+    );
   }
 
   void deleteCaptureItem(CaptureItem item) {
-    _clipboardRequest++;
+    _exportCoordinator.invalidatePendingClipboard();
     _isCropping = false;
     _cropRect = null;
     _selectedAnnotationId = null;
-    final idx = _history.indexWhere((e) => e.id == item.id);
-    _history.removeWhere((e) => e.id == item.id);
+    final idx = _historyStore.indexOfId(item.id);
+    _historyStore.removeById(item.id);
     if (_selectedItem?.id == item.id) {
-      if (_history.isEmpty) {
+      if (_historyStore.isEmpty) {
         _selectedItem = null;
       } else {
-        final nextIdx = idx.clamp(0, _history.length - 1);
-        _selectedItem = _history[nextIdx];
+        final nextIdx = idx.clamp(0, _historyStore.length - 1);
+        _selectedItem = _historyStore[nextIdx];
       }
     }
-    _statusMessage = '캡처 항목을 목록에서 삭제했습니다.';
-    _notify();
-    _releaseCapture(item);
-    _scheduleSaveIndex();
+    _setStatus('캡처 항목을 목록에서 삭제했습니다.');
+    _historyStore.releaseCapture(item);
+    _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
     final nextSelected = _selectedItem;
     if (nextSelected != null && !nextSelected.isImageLoaded) {
       unawaited(ensureItemImageLoaded(nextSelected));
     }
-    unawaited(_exportService.purgeClipboardFilesForItem(item.id));
+    unawaited(_exportCoordinator.purgeClipboardFilesForItem(item.id));
   }
 
   @override
@@ -1152,12 +796,8 @@ class WorkspaceController extends ChangeNotifier {
     _disposed = true;
     _delayTimer?.cancel();
     _delayTimer = null;
-    _clipboardRequest++;
-    _decodedLru.clear();
-    for (final item in _history) {
-      _disposeCaptureMemoryOnly(item);
-    }
-    _history.clear();
+    _exportCoordinator.dispose();
+    _historyStore.dispose();
     super.dispose();
   }
 }

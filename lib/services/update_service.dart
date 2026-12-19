@@ -187,11 +187,16 @@ class UpdateService {
   Future<void> downloadAndInstallUpdate(
     ReleaseInfo release, {
     required void Function(double progress, String status) onProgress,
+    Future<void> Function()? onBeforeExit,
   }) async {
     if (_isInstalling) throw StateError('업데이트가 이미 진행 중입니다.');
     _isInstalling = true;
     try {
-      await _downloadAndInstallUpdate(release, onProgress: onProgress);
+      await _downloadAndInstallUpdate(
+        release,
+        onProgress: onProgress,
+        onBeforeExit: onBeforeExit,
+      );
     } finally {
       _isInstalling = false;
     }
@@ -200,6 +205,7 @@ class UpdateService {
   Future<void> _downloadAndInstallUpdate(
     ReleaseInfo release, {
     required void Function(double progress, String status) onProgress,
+    Future<void> Function()? onBeforeExit,
   }) async {
     final downloadUrl = release.downloadUrl;
     final assetName = release.assetName;
@@ -241,12 +247,14 @@ class UpdateService {
         archivePath: archivePath,
         updateDir: updateDir,
         onProgress: onProgress,
+        onBeforeExit: onBeforeExit,
       );
     } else if (Platform.isWindows) {
       await const WindowsUpdateInstaller().install(
         archivePath: archivePath,
         updateDir: updateDir,
         onProgress: onProgress,
+        onBeforeExit: onBeforeExit,
       );
     } else {
       await _openReleasePage(release);

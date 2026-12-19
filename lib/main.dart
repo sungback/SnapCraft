@@ -337,6 +337,8 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
   void _handleEscapeKey() {
     if (_controller.isCountingDown) {
       _controller.cancelPendingCapture();
+    } else if (_isPinned) {
+      unawaited(_togglePinMode());
     } else {
       _controller.cancelCrop();
     }
@@ -369,6 +371,10 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       context: context,
       builder: (_) => UpdateDialog(
         initialReleaseInfo: _updateCoordinator.latestReleaseInfo,
+        onBeforeExit: () async {
+          await _controller.flushPersistence();
+          TrayService.instance.dispose();
+        },
       ),
     );
     if (!mounted) return;
@@ -382,21 +388,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       builder: (context, _) {
         final current = _controller.selectedItem;
 
-        if (_isPinned && current != null && current.isImageLoaded) {
-          return PinnedCaptureView(
-            captureItem: current,
-            selectedTool: _controller.selectedTool,
-            selectedColor: _controller.selectedColor,
-            strokeWidth: _controller.strokeWidth,
-            onAddAnnotation: _controller.addAnnotation,
-            selectedAnnotationId: _controller.selectedAnnotationId,
-            onSelectAnnotation: _controller.selectAnnotation,
-            onUpdateAnnotation: _controller.updateAnnotation,
-            onDeleteAnnotation: _controller.deleteSelectedAnnotation,
-            onCopyClipboard: _copyToClipboard,
-            onUnpin: _togglePinMode,
-          );
-        }
+        final isPinnedView = _isPinned && current != null && current.isImageLoaded;
 
         return CallbackShortcuts(
           bindings: {
@@ -434,8 +426,9 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
             const SingleActivator(LogicalKeyboardKey.backspace):
                 _handleDeleteKey,
             const SingleActivator(LogicalKeyboardKey.escape): _handleEscapeKey,
-            const SingleActivator(LogicalKeyboardKey.enter):
-                _controller.applyCrop,
+            const SingleActivator(LogicalKeyboardKey.enter): () {
+              if (!_isPinned) _controller.applyCrop();
+            },
             const SingleActivator(LogicalKeyboardKey.equal, meta: true): () =>
                 _canvasKey.currentState?.zoomIn(),
             const SingleActivator(LogicalKeyboardKey.equal, control: true):
@@ -492,11 +485,28 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
               () => _controller.selectTool(AnnotationTool.blur),
             ),
             const SingleActivator(LogicalKeyboardKey.keyC): () =>
-                _ifNotEditing(_controller.toggleCrop),
+                _ifNotEditing(() {
+                  if (!_isPinned) _controller.toggleCrop();
+                }),
           },
           child: Focus(
             autofocus: true,
-            child: Scaffold(
+            child: isPinnedView
+                ? PinnedCaptureView(
+                    canvasKey: _canvasKey,
+                    captureItem: current,
+                    selectedTool: _controller.selectedTool,
+                    selectedColor: _controller.selectedColor,
+                    strokeWidth: _controller.strokeWidth,
+                    onAddAnnotation: _controller.addAnnotation,
+                    selectedAnnotationId: _controller.selectedAnnotationId,
+                    onSelectAnnotation: _controller.selectAnnotation,
+                    onUpdateAnnotation: _controller.updateAnnotation,
+                    onDeleteAnnotation: _controller.deleteSelectedAnnotation,
+                    onCopyClipboard: _copyToClipboard,
+                    onUnpin: _togglePinMode,
+                  )
+                : Scaffold(
               body: Column(
                 children: [
                   TopToolbar(

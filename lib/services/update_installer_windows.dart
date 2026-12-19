@@ -14,6 +14,7 @@ class WindowsUpdateInstaller {
     required String archivePath,
     required Directory updateDir,
     required void Function(double progress, String status) onProgress,
+    Future<void> Function()? onBeforeExit,
   }) async {
     onProgress(0.85, '다운로드한 업데이트 패키지 압축 해제 중...');
     final extractDir = Directory('${updateDir.path}\\extracted');
@@ -126,6 +127,10 @@ try {
       ],
       updateDir: updateDir,
     );
+
+    try {
+      await onBeforeExit?.call();
+    } catch (_) {}
 
     exit(0);
   }

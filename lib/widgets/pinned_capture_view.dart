@@ -10,6 +10,7 @@ import 'annotation_canvas.dart';
 
 /// 화면 최상단 핀 고정(Always-on-Top) 플로팅 뷰: 투명도 조절 및 빠른 클립보드 복사를 지원합니다.
 class PinnedCaptureView extends StatefulWidget {
+  final GlobalKey<AnnotationCanvasState>? canvasKey;
   final CaptureItem captureItem;
   final AnnotationTool selectedTool;
   final Color selectedColor;
@@ -24,6 +25,7 @@ class PinnedCaptureView extends StatefulWidget {
 
   const PinnedCaptureView({
     super.key,
+    this.canvasKey,
     required this.captureItem,
     required this.selectedTool,
     required this.selectedColor,
@@ -148,7 +150,7 @@ class _PinnedCaptureViewState extends State<PinnedCaptureView> {
           ),
           Expanded(
             child: AnnotationCanvas(
-              key: ValueKey(widget.captureItem.id),
+              key: widget.canvasKey ?? ValueKey(widget.captureItem.id),
               captureItem: widget.captureItem,
               selectedTool: widget.selectedTool,
               selectedColor: widget.selectedColor,
