@@ -93,18 +93,18 @@ struct AwaitState {
   }
 };
 
-template <typename TResult>
-HRESULT AwaitAsyncOperation(WF::IAsyncOperation<TResult*>* operation,
-                            TResult** out_result) {
+template <typename TAbi, typename TOut>
+HRESULT AwaitAsyncOperation(WF::IAsyncOperation<TAbi*>* operation,
+                            TOut** out_result) {
   if (!operation || !out_result) return E_POINTER;
   *out_result = nullptr;
 
   auto state = std::make_shared<AwaitState>();
   if (!state->event) return HRESULT_FROM_WIN32(GetLastError());
 
-  using Handler = WF::IAsyncOperationCompletedHandler<TResult*>;
+  using Handler = WF::IAsyncOperationCompletedHandler<TAbi*>;
   auto callback = Callback<Handler>(
-      [state](WF::IAsyncOperation<TResult*>* /*async*/,
+      [state](WF::IAsyncOperation<TAbi*>* /*async*/,
               AsyncStatus status) -> HRESULT {
         state->status.store(status, std::memory_order_release);
         SetEvent(state->event);
@@ -173,7 +173,7 @@ WindowsOcrResult RecognizeTextFromImagePath(const std::wstring& image_path) {
   }
 
   ComPtr<WS::IStorageFile> storage_file;
-  hr = AwaitAsyncOperation(file_op.Get(), &storage_file);
+  hr = AwaitAsyncOperation(file_op.Get(), storage_file.GetAddressOf());
   if (FAILED(hr) || !storage_file) {
     return MakeError("LOAD_FAILED",
                      FormatHrError("Failed to open OCR image file", hr));
@@ -187,7 +187,7 @@ WindowsOcrResult RecognizeTextFromImagePath(const std::wstring& image_path) {
   }
 
   ComPtr<WSS::IRandomAccessStream> stream;
-  hr = AwaitAsyncOperation(stream_op.Get(), &stream);
+  hr = AwaitAsyncOperation(stream_op.Get(), stream.GetAddressOf());
   if (FAILED(hr) || !stream) {
     return MakeError("LOAD_FAILED",
                      FormatHrError("Failed to open image stream", hr));
@@ -218,7 +218,7 @@ WindowsOcrResult RecognizeTextFromImagePath(const std::wstring& image_path) {
   }
 
   ComPtr<WGI::IBitmapDecoder> decoder;
-  hr = AwaitAsyncOperation(decoder_op.Get(), &decoder);
+  hr = AwaitAsyncOperation(decoder_op.Get(), decoder.GetAddressOf());
   if (FAILED(hr) || !decoder) {
     return MakeError("LOAD_FAILED",
                      FormatHrError("Failed to decode OCR image", hr));
@@ -241,7 +241,7 @@ WindowsOcrResult RecognizeTextFromImagePath(const std::wstring& image_path) {
   }
 
   ComPtr<WGI::ISoftwareBitmap> bitmap;
-  hr = AwaitAsyncOperation(bitmap_op.Get(), &bitmap);
+  hr = AwaitAsyncOperation(bitmap_op.Get(), bitmap.GetAddressOf());
   if (FAILED(hr) || !bitmap) {
     return MakeError("LOAD_FAILED",
                      FormatHrError("Failed to obtain SoftwareBitmap", hr));
@@ -279,7 +279,7 @@ WindowsOcrResult RecognizeTextFromImagePath(const std::wstring& image_path) {
   }
 
   ComPtr<WMO::IOcrResult> ocr_result;
-  hr = AwaitAsyncOperation(recognize_op.Get(), &ocr_result);
+  hr = AwaitAsyncOperation(recognize_op.Get(), ocr_result.GetAddressOf());
   if (FAILED(hr) || !ocr_result) {
     if (hr == HRESULT_FROM_WIN32(ERROR_TIMEOUT)) {
       return MakeError("OCR_TIMEOUT", "Windows OCR timed out.");
