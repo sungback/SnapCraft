@@ -150,6 +150,7 @@ class HistoryStorageService {
     Uint8List? imageBytesOverride,
     bool forceOverwrite = false,
   }) async {
+    if (item.isDisposed) return;
     try {
       final layout = await _ensureLayout();
       final sep = Platform.pathSeparator;
@@ -415,8 +416,25 @@ class HistoryStorageService {
     }
   }
 
-  /// 특정 캡처 항목의 영구 이미지/썸네일 파일을 삭제합니다.
-  Future<void> deleteItemAssets(String itemId) async {
+  /// 특정 캡처 항목의 영구 이미지/썸네일 파일을 직렬화하여 삭제합니다.
+  Future<void> deleteItemAssets(String itemId) {
+    final previous = _itemWriteChains[itemId] ?? Future<void>.value();
+    late final Future<void> task;
+    task = previous
+        .catchError((Object _) {})
+        .then((_) => _deleteItemAssetsImpl(itemId))
+        .whenComplete(() {
+          _pendingAssetWrites.remove(task);
+          if (identical(_itemWriteChains[itemId], task)) {
+            _itemWriteChains.remove(itemId);
+          }
+        });
+    _itemWriteChains[itemId] = task;
+    _pendingAssetWrites.add(task);
+    return task;
+  }
+
+  Future<void> _deleteItemAssetsImpl(String itemId) async {
     try {
       final layout = await _ensureLayout();
       final sep = Platform.pathSeparator;

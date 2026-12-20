@@ -532,5 +532,49 @@ void main() {
       final restoredOnDisk = await File(imagePath).readAsBytes();
       expect(restoredOnDisk, equals(originalOnDisk));
     });
+
+    test('persistItemAssets 직후 deleteItemAssets 호출 시 디스크에 파일이 남지 않는다', () async {
+      final item = await _createCapture(tempDir, 'race_delete_service');
+      addTearDown(item.dispose);
+
+      // 두 작업을 대기 없이 연속 호출해 항목별 체인 직렬화를 검증한다.
+      final persistFuture = storage.persistItemAssets(item);
+      final deleteFuture = storage.deleteItemAssets(item.id);
+      await Future.wait([persistFuture, deleteFuture]);
+      await storage.flush();
+
+      expect(
+        await File('${historyDir.path}/images/race_delete_service.png').exists(),
+        isFalse,
+      );
+      expect(
+        await File('${historyDir.path}/thumbs/race_delete_service.png').exists(),
+        isFalse,
+      );
+    });
+
+    test('addCaptureItem 직후 deleteCaptureItem 호출 시 에셋과 인덱스에 잔존하지 않는다', () async {
+      final controller = WorkspaceController(historyStorage: storage);
+      addTearDown(controller.dispose);
+
+      final item = await _createCapture(tempDir, 'race_delete_ctrl');
+      controller.addCaptureItem(item);
+      controller.deleteCaptureItem(item);
+      await controller.flushPersistence();
+
+      expect(
+        await File('${historyDir.path}/images/race_delete_ctrl.png').exists(),
+        isFalse,
+      );
+      expect(
+        await File('${historyDir.path}/thumbs/race_delete_ctrl.png').exists(),
+        isFalse,
+      );
+      final indexFile = File('${historyDir.path}/index.json');
+      if (await indexFile.exists()) {
+        final raw = await indexFile.readAsString();
+        expect(raw, isNot(contains('race_delete_ctrl')));
+      }
+    });
   });
 }

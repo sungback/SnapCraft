@@ -137,9 +137,21 @@ class HistoryStore {
       );
       return;
     }
+    final gen = (_itemAssetGeneration[item.id] ?? 0) + 1;
+    _itemAssetGeneration[item.id] = gen;
+
     _trackPersistenceTask(() async {
+      if (_disposed ||
+          _itemAssetGeneration[item.id] != gen ||
+          !_history.any((e) => e.id == item.id)) {
+        return;
+      }
       await storage.persistItemAssets(item);
-      if (_disposed) return;
+      if (_disposed ||
+          _itemAssetGeneration[item.id] != gen ||
+          !_history.any((e) => e.id == item.id)) {
+        return;
+      }
       evictExcessDecodedImages(selectedId: selectedIdProvider());
       onUpdated();
       await storage.saveIndex(
@@ -182,7 +194,11 @@ class HistoryStore {
         imageBytesOverride: bytes,
         forceOverwrite: true,
       );
-      if (_disposed) return;
+      if (_disposed ||
+          _itemAssetGeneration[item.id] != gen ||
+          !_history.any((e) => e.id == item.id)) {
+        return;
+      }
       evictExcessDecodedImages(selectedId: selectedIdProvider());
       onUpdated();
       await storage.saveIndex(

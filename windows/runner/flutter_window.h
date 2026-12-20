@@ -6,7 +6,9 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
+#include <cstdint>
 #include <memory>
+#include <unordered_map>
 
 #include "win32_window.h"
 
@@ -37,6 +39,11 @@ class FlutterWindow : public Win32Window {
       clipboard_channel_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       ocr_channel_;
+
+  uint64_t next_ocr_request_id_ = 1;
+  std::unordered_map<
+      uint64_t, std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>>
+      pending_ocr_results_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

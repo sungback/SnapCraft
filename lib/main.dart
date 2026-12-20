@@ -266,7 +266,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
   /// 켜기 전에 현재 창 크기와 위치를 기억해 두었다가, 해제할 때 원래대로 되돌립니다.
   Future<void> _togglePinMode() async {
     final current = _controller.selectedItem;
-    if (current == null || _isTogglingPin) return;
+    if (_isTogglingPin || (!_isPinned && current == null)) return;
     _isTogglingPin = true;
 
     try {
@@ -288,14 +288,24 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
         });
         _controller.setStatusMessage('핀 고정 모드가 해제되었습니다.');
       } else {
+        final target = current!;
+        if (!target.isImageLoaded) {
+          await _controller.ensureItemImageLoaded(target);
+          if (!mounted ||
+              _controller.selectedItem?.id != target.id ||
+              !target.isImageLoaded) {
+            return;
+          }
+        }
+
         try {
           _savedWindowSize = await windowManager.getSize();
           _savedWindowPosition = await windowManager.getPosition();
         } catch (_) {}
 
         const targetW = 420.0;
-        final ratio = current.height > 0 && current.width > 0
-            ? current.height / current.width
+        final ratio = target.height > 0 && target.width > 0
+            ? target.height / target.width
             : 1.0;
         final targetH = (targetW * ratio).clamp(200.0, 600.0) + 48.0;
 

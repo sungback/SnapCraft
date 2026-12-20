@@ -20,7 +20,7 @@ namespace {
 constexpr UINT kOcrCompletedMessage = WM_APP + 1;
 
 struct OcrCompletionPayload {
-  std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result;
+  uint64_t request_id = 0;
   WindowsOcrResult ocr_result;
 };
 
@@ -210,7 +210,9 @@ bool FlutterWindow::OnCreate() {
           std::wstring path_wide =
               Utf8ToWide(std::get<std::string>(path_it->second));
           HWND hwnd = GetHandle();
-          auto* payload = new OcrCompletionPayload{std::move(result), {}};
+          const uint64_t request_id = next_ocr_request_id_++;
+          pending_ocr_results_.emplace(request_id, std::move(result));
+          auto* payload = new OcrCompletionPayload{request_id, {}};
           std::thread([hwnd, path_wide = std::move(path_wide), payload]() {
             payload->ocr_result = RecognizeTextFromImagePath(path_wide);
             if (!PostMessageW(hwnd, kOcrCompletedMessage, 0,
@@ -238,6 +240,10 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  pending_ocr_results_.clear();
+  ocr_channel_.reset();
+  clipboard_channel_.reset();
+  capture_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -263,13 +269,22 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case kOcrCompletedMessage: {
       std::unique_ptr<OcrCompletionPayload> payload(
           reinterpret_cast<OcrCompletionPayload*>(lparam));
-      if (payload && payload->result) {
+      if (!payload || !flutter_controller_) {
+        return 0;
+      }
+      auto it = pending_ocr_results_.find(payload->request_id);
+      if (it == pending_ocr_results_.end()) {
+        return 0;
+      }
+      auto result = std::move(it->second);
+      pending_ocr_results_.erase(it);
+      if (result) {
         if (payload->ocr_result.ok) {
-          payload->result->Success(
+          result->Success(
               flutter::EncodableValue(payload->ocr_result.text_utf8));
         } else {
-          payload->result->Error(payload->ocr_result.error_code,
-                                 payload->ocr_result.error_message);
+          result->Error(payload->ocr_result.error_code,
+                        payload->ocr_result.error_message);
         }
       }
       return 0;
