@@ -586,10 +586,10 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
                           Container(
                             width: 28,
                             decoration: const BoxDecoration(
-                              color: Color(0xFF191B22),
+                              color: AppColors.statusBar,
                               border: Border(
                                 right: BorderSide(
-                                  color: Color(0xFF2B2E3B),
+                                  color: AppColors.divider,
                                   width: 1,
                                 ),
                               ),

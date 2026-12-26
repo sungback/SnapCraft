@@ -18,7 +18,6 @@ class TrayService {
 
   static const String _prefKeyCloseToTray = 'snap_craft_close_to_tray';
 
-  bool _initialized = false;
   bool _closeToTray = true;
   ShowWindowCallback? _onShowWindow;
   TriggerCaptureCallback? _onTriggerCapture;
@@ -28,7 +27,6 @@ class TrayService {
   Menu? _menu;
   List<MenuItem> _menuItems = [];
 
-  bool get isInitialized => _initialized;
   bool get closeToTray => _closeToTray;
 
   /// 트레이 아이콘을 생성하고 컨텍스트 메뉴를 연결합니다.
@@ -45,7 +43,6 @@ class TrayService {
     await _loadPreferences();
 
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
-      _initialized = true;
       return;
     }
 
@@ -73,7 +70,6 @@ class TrayService {
 
       await updateContextMenu();
       trayIcon.setVisible(true);
-      _initialized = true;
     } catch (e) {
       debugPrint('TrayService 초기화 실패 (테스트 또는 미지원 환경): $e');
     }
@@ -207,6 +203,5 @@ class TrayService {
     _trayIcon = null;
     _menu = null;
     _menuItems = [];
-    _initialized = false;
   }
 }

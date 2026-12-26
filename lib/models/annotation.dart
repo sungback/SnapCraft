@@ -31,9 +31,6 @@ const List<Color> annotationPaletteColors = [
   Color(0xFFFFFFFF), // White
 ];
 
-/// 마크업 선 굵기 프리셋
-const List<double> annotationStrokeWidths = [3.0, 5.0, 9.0];
-
 /// 선택된 주석의 크기·끝점 조절용 핸들 위치
 enum AnnotationResizeHandle {
   topLeft,

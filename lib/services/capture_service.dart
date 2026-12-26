@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:screen_capturer/screen_capturer.dart';
 import 'package:window_manager/window_manager.dart';
@@ -16,20 +15,9 @@ class CaptureService {
   CaptureService._();
   static final CaptureService instance = CaptureService._();
 
-  static const MethodChannel _windowsCaptureChannel = MethodChannel(
-    'snap_craft/windows_capture',
-  );
-
   bool _isCapturing = false;
+  @visibleForTesting
   bool get isCapturing => _isCapturing;
-
-  /// macOS 화면 기록 권한 설정 창 수동 열기
-  Future<void> openMacScreenRecordingSettings() async {
-    if (!Platform.isMacOS) return;
-    try {
-      await screenCapturer.requestAccess(onlyOpenPrefPane: true);
-    } catch (_) {}
-  }
 
   /// 외부 이미지 파일에서 CaptureItem 생성
   Future<CaptureItem?> createFromFile(String sourcePath) async {
@@ -121,7 +109,7 @@ class CaptureService {
       } else if (Platform.isWindows && mode == CaptureMode.window) {
         // Windows에서 기본 ms-screenclip 창 모드는 다른 창에 가려진 영역이 그대로 찍히고
         // 7px 투명 테두리가 포함되는 문제가 있으므로 네이티브 Win32 창 선택/전면화 캡처 채널 사용
-        final ok = await _windowsCaptureChannel.invokeMethod<bool>(
+        final ok = await windowsCaptureChannel.invokeMethod<bool>(
           'captureWindow',
           {'path': filePath},
         );

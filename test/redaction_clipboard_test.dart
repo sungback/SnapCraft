@@ -16,32 +16,7 @@ import 'package:snap_craft/widgets/annotation_canvas.dart';
 import 'package:snap_craft/widgets/history_sidebar.dart';
 import 'package:snap_craft/widgets/top_toolbar.dart';
 
-class _Paths extends PathProviderPlatform {
-  _Paths(this.path);
-  final String path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
-class _SystemCapture with SystemScreenCapturer {
-  _SystemCapture(this.bytes);
-  final Uint8List bytes;
-  @override
-  Future<void> capture({
-    required CaptureMode mode,
-    String? imagePath,
-    bool copyToClipboard = true,
-    bool silent = true,
-  }) async {
-    await File(imagePath!).writeAsBytes(bytes);
-  }
-}
-
-class _CapturePlatform extends ScreenCapturerPlatform {
-  _CapturePlatform(this.systemScreenCapturer);
-  @override
-  final SystemScreenCapturer systemScreenCapturer;
-}
+import 'helpers/test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,13 +36,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     temp = await Directory.systemTemp.createTemp('snapcraft auto clipboard ');
     previousPaths = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _Paths(temp.path);
+    PathProviderPlatform.instance = FakePathProvider(temp.path);
     previousCapture = ScreenCapturerPlatform.instance;
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawColor(Colors.white, BlendMode.src);
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(32, 24);
-    picture.dispose();
+    final image = await createSolidImage(width: 32, height: 24);
     final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!
         .buffer
         .asUint8List();
@@ -79,7 +50,9 @@ void main() {
       capturedAt: DateTime.now(),
       mode: CaptureMode.region,
     );
-    ScreenCapturerPlatform.instance = _CapturePlatform(_SystemCapture(bytes));
+    ScreenCapturerPlatform.instance = FakeCapturePlatform(
+      FakeSystemScreenCapturer.fromBytes(bytes),
+    );
     writes.clear();
     beforeWrite = null;
     fail = false;

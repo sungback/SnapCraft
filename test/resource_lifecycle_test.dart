@@ -12,30 +12,7 @@ import 'package:snap_craft/services/capture_files.dart';
 import 'package:snap_craft/services/capture_service.dart';
 import 'package:snap_craft/services/export_service.dart';
 
-class _Paths extends PathProviderPlatform {
-  _Paths(this.path);
-  final String path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
-class _SystemCapture with SystemScreenCapturer {
-  _SystemCapture(this.action);
-  final Future<void> Function(String path) action;
-  @override
-  Future<void> capture({
-    required CaptureMode mode,
-    String? imagePath,
-    bool copyToClipboard = true,
-    bool silent = true,
-  }) => action(imagePath!);
-}
-
-class _CapturePlatform extends ScreenCapturerPlatform {
-  _CapturePlatform(this.systemScreenCapturer);
-  @override
-  final SystemScreenCapturer systemScreenCapturer;
-}
+import 'helpers/test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,7 +21,7 @@ void main() {
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('snapcraft resources ');
     previousPaths = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _Paths(temp.path);
+    PathProviderPlatform.instance = FakePathProvider(temp.path);
   });
   tearDown(() async {
     PathProviderPlatform.instance = previousPaths;
@@ -52,11 +29,7 @@ void main() {
   });
 
   Future<CaptureItem> capture({bool annotated = true}) async {
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawColor(Colors.white, BlendMode.src);
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(32, 32);
-    picture.dispose();
+    final image = await createSolidImage(width: 32, height: 32);
     final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!
         .buffer
         .asUint8List();
@@ -89,8 +62,8 @@ void main() {
       var captures = 0;
       var shows = 0;
       String? attemptedPath;
-      ScreenCapturerPlatform.instance = _CapturePlatform(
-        _SystemCapture((path) async {
+      ScreenCapturerPlatform.instance = FakeCapturePlatform(
+        FakeSystemScreenCapturer((path) async {
           captures++;
           attemptedPath = path;
           if (captures == 1) {
@@ -129,8 +102,8 @@ void main() {
     () async {
       final fixture = await capture(annotated: false);
       final previous = ScreenCapturerPlatform.instance;
-      ScreenCapturerPlatform.instance = _CapturePlatform(
-        _SystemCapture((path) async {
+      ScreenCapturerPlatform.instance = FakeCapturePlatform(
+        FakeSystemScreenCapturer((path) async {
           await File(path).writeAsBytes(fixture.originalBytes);
         }),
       );
@@ -165,8 +138,8 @@ void main() {
       final fixture = await capture(annotated: false);
       final previous = ScreenCapturerPlatform.instance;
       Uint8List? copiedBytes;
-      ScreenCapturerPlatform.instance = _CapturePlatform(
-        _SystemCapture((path) async {
+      ScreenCapturerPlatform.instance = FakeCapturePlatform(
+        FakeSystemScreenCapturer((path) async {
           await File(path).writeAsBytes(fixture.originalBytes);
         }),
       );

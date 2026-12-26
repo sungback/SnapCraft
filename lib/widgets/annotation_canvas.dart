@@ -105,17 +105,19 @@ class AnnotationCanvasState extends State<AnnotationCanvas> {
         _cropInitialRect == null) {
       return;
     }
-    setState(() {
-      _activeDraft = null;
-      _draggingAnnotationOriginal = null;
-      _draggingAnnotationPreview = null;
-      _activeResizeHandle = null;
-      _dragStartImagePoint = null;
-      _isPanningCanvas = false;
-      _cropStartPoint = null;
-      _cropInitialRect = null;
-      _cropDragMode = _CropDragMode.create;
-    });
+    setState(_resetInteractionFields);
+  }
+
+  void _resetInteractionFields() {
+    _activeDraft = null;
+    _draggingAnnotationOriginal = null;
+    _draggingAnnotationPreview = null;
+    _activeResizeHandle = null;
+    _dragStartImagePoint = null;
+    _isPanningCanvas = false;
+    _cropStartPoint = null;
+    _cropInitialRect = null;
+    _cropDragMode = _CropDragMode.create;
   }
 
   @override
@@ -124,26 +126,10 @@ class AnnotationCanvasState extends State<AnnotationCanvas> {
     if (oldWidget.captureItem.id != widget.captureItem.id) {
       _zoom = 1.0;
       _panOffset = Offset.zero;
-      _activeDraft = null;
-      _draggingAnnotationOriginal = null;
-      _draggingAnnotationPreview = null;
-      _activeResizeHandle = null;
-      _dragStartImagePoint = null;
-      _isPanningCanvas = false;
-      _cropStartPoint = null;
-      _cropInitialRect = null;
-      _cropDragMode = _CropDragMode.create;
+      _resetInteractionFields();
     } else if (oldWidget.selectedTool != widget.selectedTool ||
         oldWidget.isCropping != widget.isCropping) {
-      _activeDraft = null;
-      _draggingAnnotationOriginal = null;
-      _draggingAnnotationPreview = null;
-      _activeResizeHandle = null;
-      _dragStartImagePoint = null;
-      _isPanningCanvas = false;
-      _cropStartPoint = null;
-      _cropInitialRect = null;
-      _cropDragMode = _CropDragMode.create;
+      _resetInteractionFields();
     }
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 
 /// 캔버스 우측 하단에 떠 있는 줌(확대/축소/100% 복원) 및 선택 주석 삭제 플로팅 컨트롤 바
 class CanvasZoomControls extends StatelessWidget {
@@ -27,14 +28,14 @@ class CanvasZoomControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF1E2028).withValues(alpha: 0.92),
+      color: AppColors.surface.withValues(alpha: 0.92),
       elevation: 8,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF323646)),
+          border: Border.all(color: AppColors.borderStrong),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -53,7 +54,7 @@ class CanvasZoomControls extends StatelessWidget {
                 width: 1,
                 height: 16,
                 margin: const EdgeInsets.symmetric(horizontal: 4),
-                color: const Color(0xFF323646),
+                color: AppColors.borderStrong,
               ),
             ],
             _buildControlButton(
@@ -140,14 +141,14 @@ class CanvasCropBar extends StatelessWidget {
         cropRect != null && cropRect!.width >= 10 && cropRect!.height >= 10;
 
     return Material(
-      color: const Color(0xFF1E2028),
+      color: AppColors.surface,
       elevation: 12,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF3B82F6), width: 1.2),
+          border: Border.all(color: AppColors.primary, width: 1.2),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -189,7 +190,7 @@ class CanvasCropBar extends StatelessWidget {
               icon: const Icon(Icons.check_rounded, size: 16),
               label: const Text('자르기 적용 (Enter)'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF3B82F6),
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,

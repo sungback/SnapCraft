@@ -9,12 +9,7 @@ import 'package:snap_craft/models/annotation.dart';
 import 'package:snap_craft/services/capture_service.dart';
 import 'package:snap_craft/services/startup_service.dart';
 
-class _MockPathProvider extends PathProviderPlatform {
-  final String tempPath;
-  _MockPathProvider(this.tempPath);
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-}
+import 'helpers/test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -121,7 +116,7 @@ void main() {
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('snap_craft_import_test');
       previousPlatform = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = _MockPathProvider(tempDir.path);
+      PathProviderPlatform.instance = FakePathProvider(tempDir.path);
     });
 
     tearDown(() {

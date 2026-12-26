@@ -37,7 +37,6 @@ class HistoryStore {
   CaptureItem get first => _history.first;
 
   int indexOfId(String id) => _history.indexWhere((e) => e.id == id);
-  bool containsId(String id) => _history.any((e) => e.id == id);
   CaptureItem operator [](int index) => _history[index];
 
   void insertFirst(CaptureItem item) => _history.insert(0, item);
@@ -127,8 +126,6 @@ class HistoryStore {
     required String? Function() selectedIdProvider,
     required VoidCallback onUpdated,
   }) {
-    final storage = _historyStorage;
-    if (storage == null || _disposed) return;
     if (item.hasSensitiveAnnotations) {
       syncSensitiveItemPersistence(
         item,
@@ -137,33 +134,12 @@ class HistoryStore {
       );
       return;
     }
-    final gen = (_itemAssetGeneration[item.id] ?? 0) + 1;
-    _itemAssetGeneration[item.id] = gen;
-
-    _trackPersistenceTask(() async {
-      if (_disposed ||
-          _itemAssetGeneration[item.id] != gen ||
-          !_history.any((e) => e.id == item.id)) {
-        return;
-      }
-      await storage.persistItemAssets(item);
-      if (_disposed ||
-          _itemAssetGeneration[item.id] != gen ||
-          !_history.any((e) => e.id == item.id)) {
-        return;
-      }
-      evictExcessDecodedImages(selectedId: selectedIdProvider());
-      onUpdated();
-      await storage.saveIndex(
-        items: _persistedItemsSnapshot(),
-        selectedId: _persistedSelectedId(selectedIdProvider()),
-      );
-      if (item.persistedPath != null &&
-          item.persistedPath != item.filePath &&
-          item.filePath.contains('snap_craft_captures')) {
-        await CaptureFiles.deleteOriginal(item.filePath);
-      }
-    }());
+    _runItemPersistence(
+      item,
+      selectedIdProvider: selectedIdProvider,
+      onUpdated: onUpdated,
+      forceOverwrite: false,
+    );
   }
 
   /// 보안 가림/블러가 추가·수정·삭제·실행 취소된 경우 병합(또는 복원)된 PNG를 디스크에 원자적으로 덮어씁니다.
@@ -172,33 +148,46 @@ class HistoryStore {
     required String? Function() selectedIdProvider,
     required VoidCallback onUpdated,
   }) {
+    _runItemPersistence(
+      item,
+      selectedIdProvider: selectedIdProvider,
+      onUpdated: onUpdated,
+      forceOverwrite: true,
+      prepareBytes: () async {
+        if (item.hasSensitiveAnnotations) {
+          return _exportService.renderSanitizedPng(item);
+        }
+        return item.hasOriginalBytesInMemory ? item.originalBytes : null;
+      },
+    );
+  }
+
+  void _runItemPersistence(
+    CaptureItem item, {
+    required String? Function() selectedIdProvider,
+    required VoidCallback onUpdated,
+    required bool forceOverwrite,
+    Future<Uint8List?> Function()? prepareBytes,
+  }) {
     final storage = _historyStorage;
     if (storage == null || _disposed) return;
     final gen = (_itemAssetGeneration[item.id] ?? 0) + 1;
     _itemAssetGeneration[item.id] = gen;
 
+    bool isStale() =>
+        _disposed ||
+        _itemAssetGeneration[item.id] != gen ||
+        !_history.any((e) => e.id == item.id);
+
     _trackPersistenceTask(() async {
-      final Uint8List? bytes;
-      if (item.hasSensitiveAnnotations) {
-        bytes = await _exportService.renderSanitizedPng(item);
-      } else {
-        bytes = item.hasOriginalBytesInMemory ? item.originalBytes : null;
-      }
-      if (_disposed ||
-          _itemAssetGeneration[item.id] != gen ||
-          !_history.any((e) => e.id == item.id)) {
-        return;
-      }
+      final Uint8List? bytes = prepareBytes != null ? await prepareBytes() : null;
+      if (isStale()) return;
       await storage.persistItemAssets(
         item,
         imageBytesOverride: bytes,
-        forceOverwrite: true,
+        forceOverwrite: forceOverwrite,
       );
-      if (_disposed ||
-          _itemAssetGeneration[item.id] != gen ||
-          !_history.any((e) => e.id == item.id)) {
-        return;
-      }
+      if (isStale()) return;
       evictExcessDecodedImages(selectedId: selectedIdProvider());
       onUpdated();
       await storage.saveIndex(
@@ -207,7 +196,7 @@ class HistoryStore {
       );
       if (item.persistedPath != null &&
           item.persistedPath != item.filePath &&
-          item.filePath.contains('snap_craft_captures')) {
+          item.filePath.contains(CaptureFiles.capturesDirName)) {
         await CaptureFiles.deleteOriginal(item.filePath);
       }
     }());

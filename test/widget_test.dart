@@ -5,7 +5,7 @@ import 'package:snap_craft/services/capture_service.dart';
 import 'package:snap_craft/widgets/top_toolbar.dart';
 import 'package:screen_capturer/screen_capturer.dart';
 import 'package:snap_craft/main.dart';
-import 'package:snap_craft/services/update_service.dart';
+import 'package:snap_craft/services/update_release_parser.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,11 +55,11 @@ void main() {
     expect(find.text('창 캡처'), findsOneWidget);
   });
 
-  test('UpdateService semantic version comparison', () {
-    expect(UpdateService.isNewerVersion('1.0.0', '1.0.1'), isTrue);
-    expect(UpdateService.isNewerVersion('1.0.0', 'v1.1.0'), isTrue);
-    expect(UpdateService.isNewerVersion('1.2.0', '1.2.0'), isFalse);
-    expect(UpdateService.isNewerVersion('1.2.3', '1.2.2'), isFalse);
-    expect(UpdateService.isNewerVersion('1.0.0+1', 'v2.0.0+1'), isTrue);
+  test('UpdateReleaseParser semantic version comparison', () {
+    expect(UpdateReleaseParser.isNewerVersion('1.0.0', '1.0.1'), isTrue);
+    expect(UpdateReleaseParser.isNewerVersion('1.0.0', 'v1.1.0'), isTrue);
+    expect(UpdateReleaseParser.isNewerVersion('1.2.0', '1.2.0'), isFalse);
+    expect(UpdateReleaseParser.isNewerVersion('1.2.3', '1.2.2'), isFalse);
+    expect(UpdateReleaseParser.isNewerVersion('1.0.0+1', 'v2.0.0+1'), isTrue);
   });
 }

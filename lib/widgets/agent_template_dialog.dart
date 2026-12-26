@@ -67,7 +67,7 @@ class _AgentTemplateDialogState extends State<_AgentTemplateDialog> {
       backgroundColor: AppColors.dialogSurface,
       title: const Row(
         children: [
-          Icon(Icons.smart_toy_outlined, size: 22, color: Color(0xFF34D399)),
+          Icon(Icons.smart_toy_outlined, size: 22, color: AppColors.successLight),
           SizedBox(width: 10),
           Text(
             '에이전트 프롬프트 템플릿 관리',

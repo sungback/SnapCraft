@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -22,32 +21,18 @@ import 'package:snap_craft/widgets/ocr_result_dialog.dart';
 import 'package:snap_craft/widgets/text_annotation_dialog.dart';
 import 'package:snap_craft/widgets/update_dialog.dart';
 
-class _TestPaths extends PathProviderPlatform {
-  _TestPaths(this.path);
-  final String path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
-Future<ui.Image> _createSolidImage(int width, int height) async {
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder);
-  canvas.drawRect(
-    Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-    Paint()..color = const Color(0xFF336699),
-  );
-  final picture = recorder.endRecording();
-  final image = await picture.toImage(width, height);
-  picture.dispose();
-  return image;
-}
+import 'helpers/test_helpers.dart';
 
 Future<CaptureItem> _createCaptureItem({
   String id = 'item_1',
   int width = 100,
   int height = 100,
 }) async {
-  final image = await _createSolidImage(width, height);
+  final image = await createSolidImage(
+    width: width,
+    height: height,
+    color: const Color(0xFF336699),
+  );
   return CaptureItem(
     id: id,
     filePath: '/tmp/$id.png',
@@ -125,7 +110,7 @@ void main() {
     test('소수점 경계 크롭 시 원본 이미지 크기를 1px도 초과하지 않는다', () async {
       final originalPlatform = PathProviderPlatform.instance;
       final tempDir = await Directory.systemTemp.createTemp('snapcraft_crop_');
-      PathProviderPlatform.instance = _TestPaths(tempDir.path);
+      PathProviderPlatform.instance = FakePathProvider(tempDir.path);
       addTearDown(() async {
         PathProviderPlatform.instance = originalPlatform;
         await tempDir.delete(recursive: true);

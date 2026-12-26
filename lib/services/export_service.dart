@@ -34,6 +34,30 @@ class ExportService {
     activeAnnotation: activeAnnotation,
   );
 
+  Future<Uint8List> _readOriginalBytes(CaptureItem item) async {
+    if (item.hasOriginalBytesInMemory) {
+      return item.originalBytes;
+    }
+    final file = File(item.effectiveFilePath);
+    if (await file.exists()) {
+      return await file.readAsBytes();
+    }
+    throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
+  }
+
+  /// Keep an independent handle while the capture may be removed from history.
+  Future<ui.Image> _acquireImageForRender(CaptureItem item) async {
+    final existingImage = item.decodedImageOrNull;
+    if (existingImage != null) {
+      return existingImage.clone();
+    }
+    final file = File(item.effectiveFilePath);
+    if (!await file.exists()) {
+      throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
+    }
+    return CaptureFiles.decodeImage(await file.readAsBytes());
+  }
+
   /// 마크업이 포함된 CaptureItem을 PNG 바이트로 렌더링합니다.
   /// [halfScale]이 true이면 50%(Retina 1x) 해상도로 축소하고, [beautify]가 true이면 배경 패딩·그림자·둥근 모서리를 적용합니다.
   Future<Uint8List> renderAnnotatedPng(
@@ -42,28 +66,10 @@ class ExportService {
     bool beautify = false,
   }) async {
     if (item.annotations.isEmpty && !halfScale && !beautify) {
-      if (item.hasOriginalBytesInMemory) {
-        return item.originalBytes;
-      }
-      final file = File(item.effectiveFilePath);
-      if (await file.exists()) {
-        return await file.readAsBytes();
-      }
-      throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
+      return _readOriginalBytes(item);
     }
 
-    // Keep an independent handle while the capture may be removed from history.
-    final existingImage = item.decodedImageOrNull;
-    final ui.Image image;
-    if (existingImage != null) {
-      image = existingImage.clone();
-    } else {
-      final file = File(item.effectiveFilePath);
-      if (!await file.exists()) {
-        throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
-      }
-      image = await CaptureFiles.decodeImage(await file.readAsBytes());
-    }
+    final ui.Image image = await _acquireImageForRender(item);
     ui.Image? baseImage;
     ui.Image? beautifiedImage;
     ui.Image? finalImage;
@@ -167,27 +173,10 @@ class ExportService {
         )
         .toList(growable: false);
     if (sensitiveOnly.isEmpty) {
-      if (item.hasOriginalBytesInMemory) {
-        return item.originalBytes;
-      }
-      final file = File(item.effectiveFilePath);
-      if (await file.exists()) {
-        return await file.readAsBytes();
-      }
-      throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
+      return _readOriginalBytes(item);
     }
 
-    final existingImage = item.decodedImageOrNull;
-    final ui.Image image;
-    if (existingImage != null) {
-      image = existingImage.clone();
-    } else {
-      final file = File(item.effectiveFilePath);
-      if (!await file.exists()) {
-        throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
-      }
-      image = await CaptureFiles.decodeImage(await file.readAsBytes());
-    }
+    final ui.Image image = await _acquireImageForRender(item);
 
     final recorder = ui.PictureRecorder();
     ui.Picture? picture;
@@ -241,17 +230,7 @@ class ExportService {
       item.height - cropTop,
     );
 
-    final existingImage = item.decodedImageOrNull;
-    final ui.Image image;
-    if (existingImage != null) {
-      image = existingImage.clone();
-    } else {
-      final file = File(item.effectiveFilePath);
-      if (!await file.exists()) {
-        throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');
-      }
-      image = await CaptureFiles.decodeImage(await file.readAsBytes());
-    }
+    final ui.Image image = await _acquireImageForRender(item);
     final recorder = ui.PictureRecorder();
     ui.Picture? picture;
     ui.Image? croppedImage;

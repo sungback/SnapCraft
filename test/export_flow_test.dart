@@ -15,6 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snap_craft/main.dart';
 import 'package:snap_craft/widgets/top_toolbar.dart';
 
+import 'helpers/test_helpers.dart';
+
 class _Picker extends FilePickerPlatform {
   Completer<String?>? _directory;
   Completer<String?> get directory => _directory ??= Completer<String?>();
@@ -54,36 +56,6 @@ class _Picker extends FilePickerPlatform {
     saveStarted?.complete();
     return save.future;
   }
-}
-
-class _Paths extends PathProviderPlatform {
-  _Paths(this.path);
-  final String path;
-
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
-
-class _SystemCapture with SystemScreenCapturer {
-  _SystemCapture(this.bytes);
-  final Uint8List bytes;
-
-  @override
-  Future<void> capture({
-    required CaptureMode mode,
-    String? imagePath,
-    bool copyToClipboard = true,
-    bool silent = true,
-  }) async {
-    await File(imagePath!).writeAsBytes(bytes);
-  }
-}
-
-class _CapturePlatform extends ScreenCapturerPlatform {
-  _CapturePlatform(this.systemScreenCapturer);
-
-  @override
-  final SystemScreenCapturer systemScreenCapturer;
 }
 
 void main() {
@@ -243,10 +215,10 @@ void main() {
             .buffer
             .asUint8List();
         image.dispose();
-        ScreenCapturerPlatform.instance = _CapturePlatform(
-          _SystemCapture(bytes),
+        ScreenCapturerPlatform.instance = FakeCapturePlatform(
+          FakeSystemScreenCapturer.fromBytes(bytes),
         );
-        PathProviderPlatform.instance = _Paths(temp.path);
+        PathProviderPlatform.instance = FakePathProvider(temp.path);
       });
       addTearDown(() async {
         PathProviderPlatform.instance = previousPaths;
@@ -401,10 +373,10 @@ void main() {
             .buffer
             .asUint8List();
         image.dispose();
-        ScreenCapturerPlatform.instance = _CapturePlatform(
-          _SystemCapture(bytes),
+        ScreenCapturerPlatform.instance = FakeCapturePlatform(
+          FakeSystemScreenCapturer.fromBytes(bytes),
         );
-        PathProviderPlatform.instance = _Paths(temp.path);
+        PathProviderPlatform.instance = FakePathProvider(temp.path);
       });
       addTearDown(() async {
         PathProviderPlatform.instance = previousPaths;
@@ -460,10 +432,10 @@ void main() {
             .buffer
             .asUint8List();
         image.dispose();
-        ScreenCapturerPlatform.instance = _CapturePlatform(
-          _SystemCapture(bytes),
+        ScreenCapturerPlatform.instance = FakeCapturePlatform(
+          FakeSystemScreenCapturer.fromBytes(bytes),
         );
-        PathProviderPlatform.instance = _Paths(temp.path);
+        PathProviderPlatform.instance = FakePathProvider(temp.path);
       });
       addTearDown(() async {
         PathProviderPlatform.instance = previousPaths;

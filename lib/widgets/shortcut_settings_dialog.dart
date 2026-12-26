@@ -205,7 +205,7 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF282C3A),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF60A5FA)),
+                  border: Border.all(color: AppColors.accent),
                 ),
                 child: Column(
                   children: [
@@ -273,44 +273,18 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
     final isRecordingThis = _recordingMode == mode;
     final shortcutLabel = _hotkeyService.formatHotKey(mode);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF252834),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isRecordingThis
-              ? const Color(0xFF60A5FA)
-              : const Color(0xFF323646),
-        ),
-      ),
-      child: Row(
+    return _SettingsCard(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      borderColor: isRecordingThis ? AppColors.accent : AppColors.borderStrong,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 20, color: Colors.white70),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(fontSize: 11.5, color: Colors.white54),
-                ),
-              ],
-            ),
-          ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFF191B22),
+              color: AppColors.statusBar,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: Colors.white24),
             ),
@@ -319,7 +293,7 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF93C5FD),
+                color: AppColors.accentLight,
               ),
             ),
           ),
@@ -338,20 +312,20 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
   }
 }
 
-/// 설정 다이얼로그 내부에서 반복 사용되는 아이콘 + 제목/부제목 + 스위치 토글 카드
-class _SettingsToggleCard extends StatelessWidget {
+/// 설정 다이얼로그 내부에서 반복 사용되는 아이콘 + 제목/부제목 + 우측 컨트롤 카드
+class _SettingsCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
+  final Widget trailing;
+  final Color borderColor;
 
-  const _SettingsToggleCard({
+  const _SettingsCard({
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.value,
-    required this.onChanged,
+    required this.trailing,
+    this.borderColor = AppColors.borderStrong,
   });
 
   @override
@@ -361,7 +335,7 @@ class _SettingsToggleCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderStrong),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         children: [
@@ -387,12 +361,39 @@ class _SettingsToggleCard extends StatelessWidget {
               ],
             ),
           ),
-          Switch(
-            value: value,
-            activeThumbColor: AppColors.accent,
-            onChanged: onChanged,
-          ),
+          trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// 설정 다이얼로그 내부에서 반복 사용되는 아이콘 + 제목/부제목 + 스위치 토글 카드
+class _SettingsToggleCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _SettingsToggleCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      trailing: Switch(
+        value: value,
+        activeThumbColor: AppColors.accent,
+        onChanged: onChanged,
       ),
     );
   }

@@ -432,8 +432,4 @@ class UpdateService {
       return false;
     }
   }
-
-  /// 두 시맨틱 버전 문자열(예: 1.0.0 vs 1.0.1)을 비교하여 latest가 더 최신이면 true를 반환합니다.
-  static bool isNewerVersion(String current, String latest) =>
-      UpdateReleaseParser.isNewerVersion(current, latest);
 }

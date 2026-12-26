@@ -261,7 +261,7 @@ class ToolbarMarkupRow extends StatelessWidget {
                   Icon(
                     icon,
                     size: 16,
-                    color: isSelected ? const Color(0xFF60A5FA) : Colors.white70,
+                    color: isSelected ? AppColors.accent : Colors.white70,
                   ),
                   if (!compact) ...[
                     const SizedBox(width: 5),
@@ -304,13 +304,13 @@ class ToolbarMarkupRow extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: isCropping
-                    ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
-                    : const Color(0xFF262934),
+                    ? AppColors.primary.withValues(alpha: 0.3)
+                    : AppColors.chip,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isCropping
-                      ? const Color(0xFF60A5FA)
-                      : const Color(0xFF323644),
+                      ? AppColors.accent
+                      : AppColors.borderSubtle,
                   width: isCropping ? 1.5 : 1.0,
                 ),
               ),
@@ -321,7 +321,7 @@ class ToolbarMarkupRow extends StatelessWidget {
                     Icons.crop_rounded,
                     size: 16,
                     color: isCropping
-                        ? const Color(0xFF60A5FA)
+                        ? AppColors.accent
                         : (hasActiveCapture ? Colors.white70 : Colors.white24),
                   ),
                   if (!compact) ...[

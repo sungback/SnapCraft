@@ -13,12 +13,7 @@ import 'package:snap_craft/models/capture_item.dart';
 import 'package:snap_craft/services/export_service.dart';
 import 'package:snap_craft/widgets/annotation_canvas.dart';
 
-class _TestPaths extends PathProviderPlatform {
-  _TestPaths(this.path);
-  final String path;
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
+import 'helpers/test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -237,7 +232,7 @@ void main() {
     const pasteboard = MethodChannel('pasteboard');
     final temp = await Directory.systemTemp.createTemp('snapcraft_blur_ctrl_');
     final previousPaths = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _TestPaths(temp.path);
+    PathProviderPlatform.instance = FakePathProvider(temp.path);
 
     var copyCalls = 0;
     Future<Object?> handle(MethodCall call) async {

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/annotation.dart';
 import '../models/capture_item.dart';
 import '../services/scene_renderer.dart';
+import '../theme/app_colors.dart';
 
 /// 캡처 이미지, 마크업 초안/드래그 미리보기, 선택 박스, 자르기 영역을 그리는 `CustomPainter`
 class CaptureCanvasPainter extends CustomPainter {
@@ -82,7 +83,7 @@ class CaptureCanvasPainter extends CustomPainter {
         canvas.drawRect(
           previewRect,
           Paint()
-            ..color = const Color(0xFF60A5FA).withValues(alpha: 0.85)
+            ..color = AppColors.accent.withValues(alpha: 0.85)
             ..strokeWidth = 1.5 / scale
             ..style = PaintingStyle.stroke,
         );
@@ -126,7 +127,7 @@ class CaptureCanvasPainter extends CustomPainter {
 
     final bounds = selected.hitBounds;
     final selectPaint = Paint()
-      ..color = const Color(0xFF3B82F6)
+      ..color = AppColors.primary
       ..strokeWidth = 2.0 / scale
       ..style = PaintingStyle.stroke;
     canvas.drawRect(bounds, selectPaint);
@@ -180,7 +181,7 @@ class CaptureCanvasPainter extends CustomPainter {
     );
 
     final borderPaint = Paint()
-      ..color = const Color(0xFF3B82F6)
+      ..color = AppColors.primary
       ..strokeWidth = 2.0 / scale
       ..style = PaintingStyle.stroke;
     canvas.drawRect(clamped, borderPaint);

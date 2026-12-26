@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:screen_capturer/screen_capturer.dart';
 
 import '../services/hotkey_service.dart';
+import '../theme/app_colors.dart';
 
 /// 캡처 항목이 하나도 없을 때 중앙에 표시되는 시작 안내 화면(캡처 버튼 및 글로벌 단축키 안내)
 class EmptyWorkspaceView extends StatelessWidget {
@@ -25,16 +26,16 @@ class EmptyWorkspaceView extends StatelessWidget {
                 width: 68,
                 height: 68,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3B82F6).withValues(alpha: 0.14),
+                  color: AppColors.primary.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: const Color(0xFF3B82F6).withValues(alpha: 0.35),
+                    color: AppColors.primary.withValues(alpha: 0.35),
                   ),
                 ),
                 child: const Icon(
                   Icons.screenshot_monitor_rounded,
                   size: 34,
-                  color: Color(0xFF60A5FA),
+                  color: AppColors.accent,
                 ),
               ),
               const SizedBox(height: 18),
@@ -122,7 +123,7 @@ class _QuickStartCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E212B),
+          color: AppColors.dialogSurface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFF2E3240)),
         ),
@@ -134,21 +135,21 @@ class _QuickStartCard extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Icon(icon, size: 22, color: const Color(0xFF60A5FA)),
+                Icon(icon, size: 22, color: AppColors.accent),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 7,
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF14161C),
+                    color: AppColors.background,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     shortcut,
                     style: const TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF93C5FD),
+                      color: AppColors.accentLight,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

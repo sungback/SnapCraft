@@ -13,12 +13,7 @@ import 'package:snap_craft/services/ocr_service.dart';
 import 'package:snap_craft/widgets/ocr_result_dialog.dart';
 import 'package:snap_craft/widgets/top_toolbar.dart';
 
-class _MockPathProvider extends PathProviderPlatform {
-  final String tempPath;
-  _MockPathProvider(this.tempPath);
-  @override
-  Future<String?> getTemporaryPath() async => tempPath;
-}
+import 'helpers/test_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,13 +24,9 @@ void main() {
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('snap_craft_phase2_test');
     previousPlatform = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _MockPathProvider(tempDir.path);
+    PathProviderPlatform.instance = FakePathProvider(tempDir.path);
 
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawColor(Colors.white, BlendMode.src);
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(100, 80);
-    picture.dispose();
+    final image = await createSolidImage(width: 100, height: 80);
 
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     final bytes = byteData!.buffer.asUint8List();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/capture_item.dart';
+import '../theme/app_colors.dart';
 
 /// 좌측 최근 캡처 목록 사이드바: 썸네일, 캡처 모드, 해상도, 마크업 개수를 보여주고 선택/삭제를 처리합니다.
 class HistorySidebar extends StatelessWidget {
@@ -24,8 +25,8 @@ class HistorySidebar extends StatelessWidget {
     return Container(
       width: 240,
       decoration: const BoxDecoration(
-        color: Color(0xFF191B22),
-        border: Border(right: BorderSide(color: Color(0xFF2B2E3B), width: 1)),
+        color: AppColors.statusBar,
+        border: Border(right: BorderSide(color: AppColors.divider, width: 1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,7 +56,7 @@ class HistorySidebar extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF282B36),
+                    color: AppColors.control,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -88,7 +89,7 @@ class HistorySidebar extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0xFF2B2E3B)),
+          const Divider(height: 1, color: AppColors.divider),
           Expanded(
             child: items.isEmpty
                 ? const Center(
@@ -126,11 +127,11 @@ class HistorySidebar extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? const Color(0xFF29324A)
-                                : const Color(0xFF222530),
+                                : AppColors.panel,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: isSelected
-                                  ? const Color(0xFF60A5FA)
+                                  ? AppColors.accent
                                   : const Color(0xFF2E3240),
                               width: isSelected ? 1.5 : 1,
                             ),
@@ -219,7 +220,7 @@ class HistorySidebar extends StatelessWidget {
                                       '마크업 ${item.annotations.length}개',
                                       style: const TextStyle(
                                         fontSize: 10.5,
-                                        color: Color(0xFF60A5FA),
+                                        color: AppColors.accent,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),

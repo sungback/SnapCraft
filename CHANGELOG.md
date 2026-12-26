@@ -2,6 +2,13 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.47
+- 죽은 코드 정리 및 중복 제거 리팩터링:
+  - 미사용 코드·의존성(`cupertino_icons`, `openMacScreenRecordingSettings`, `containsId`, `isOcrRunning`, `TrayService._initialized`, `annotationStrokeWidths`, `UpdateService.isNewerVersion`) 제거 및 테스트 전용 API(`@visibleForTesting`) 명시
+  - 핵심 로직 중복 통합: `ExportService` 원본 읽기/이미지 확보, `HistoryStore` 영속화 파이프라인, `WorkspaceController` 주석 영속화 동기화·Undo/Redo, `AnnotationCanvas` 인터랙션 상태 초기화, `ShortcutSettingsDialog`/`ToolbarActionRow` 공용 UI 헬퍼
+  - 하드코딩 색상 61건을 `AppColors` 토큰(`divider`, `panel`, `accentLight` 추가)으로 통합 및 채널·임시 디렉터리명 상수화
+  - 공용 테스트 헬퍼(`test/helpers/test_helpers.dart`) 도입으로 중복 테스트 더블·단색 이미지 생성 로직 통합
+
 ## v1.0.46
 - 안정성 · 데이터 정합성 · 핀 모드 UX 수정:
   - Windows 네이티브 WinRT OCR 백그라운드 스레드 종료 시 Use-After-Free 크래시 방지(`MethodResult` UI 스레드 소유권 분리 및 `OnDestroy()` 정리)

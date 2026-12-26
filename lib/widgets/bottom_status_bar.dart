@@ -28,7 +28,7 @@ class BottomStatusBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: const BoxDecoration(
         color: AppColors.statusBar,
-        border: Border(top: BorderSide(color: Color(0xFF2B2E3B), width: 1)),
+        border: Border(top: BorderSide(color: AppColors.divider, width: 1)),
       ),
       child: Row(
         children: [

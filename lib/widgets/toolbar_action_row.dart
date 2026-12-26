@@ -132,34 +132,16 @@ class ToolbarActionRow extends StatelessWidget {
               _buildDelayButton(compact: compact),
             ],
             SizedBox(width: compact ? 4 : 6),
-            Tooltip(
-              message: '이미지 파일 열기 (Cmd/Ctrl + O)',
-              child: IconButton(
-                onPressed: isCapturing ? null : onOpenImageFile,
-                icon: const Icon(Icons.folder_open_rounded, size: 20),
-                color: Colors.white70,
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.control,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ),
+            _buildToolbarIconButton(
+              tooltip: '이미지 파일 열기 (Cmd/Ctrl + O)',
+              icon: Icons.folder_open_rounded,
+              onPressed: isCapturing ? null : onOpenImageFile,
             ),
             SizedBox(width: compact ? 4 : 6),
-            Tooltip(
-              message: '글로벌 단축키 설정',
-              child: IconButton(
-                onPressed: onOpenShortcutSettings,
-                icon: const Icon(Icons.keyboard_alt_outlined, size: 20),
-                color: Colors.white70,
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.control,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ),
+            _buildToolbarIconButton(
+              tooltip: '글로벌 단축키 설정',
+              icon: Icons.keyboard_alt_outlined,
+              onPressed: onOpenShortcutSettings,
             ),
             SizedBox(width: compact ? 4 : 6),
             _buildUpdateButton(),
@@ -220,6 +202,27 @@ class ToolbarActionRow extends StatelessWidget {
   }
 
   /// 새 버전이 감지되면 초록색 업데이트 배지 버튼을, 평소에는 버전/업데이트 확인 아이콘 버튼을 표시합니다.
+  Widget _buildToolbarIconButton({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20),
+        color: Colors.white70,
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.control,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildUpdateButton() {
     if (availableUpdateVersion != null) {
       return FilledButton.tonalIcon(
@@ -227,23 +230,23 @@ class ToolbarActionRow extends StatelessWidget {
         icon: const Icon(
           Icons.system_update_alt_rounded,
           size: 16,
-          color: Color(0xFF34D399),
+          color: AppColors.successLight,
         ),
         label: Text(
           'v$availableUpdateVersion 업데이트',
           style: const TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF6EE7B7),
+            color: AppColors.successText,
           ),
         ),
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.16),
+          backgroundColor: AppColors.success.withValues(alpha: 0.16),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: BorderSide(
-              color: const Color(0xFF10B981).withValues(alpha: 0.45),
+              color: AppColors.success.withValues(alpha: 0.45),
             ),
           ),
         ),
@@ -257,7 +260,7 @@ class ToolbarActionRow extends StatelessWidget {
         icon: const Icon(Icons.system_update_alt_rounded, size: 20),
         color: Colors.white70,
         style: IconButton.styleFrom(
-          backgroundColor: const Color(0xFF282B36),
+          backgroundColor: AppColors.control,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
@@ -280,11 +283,11 @@ class ToolbarActionRow extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF3B82F6).withValues(alpha: 0.22)
+                ? AppColors.primary.withValues(alpha: 0.22)
                 : AppColors.control,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: active ? const Color(0xFF60A5FA) : Colors.transparent,
+              color: active ? AppColors.accent : Colors.transparent,
             ),
           ),
           child: Row(
@@ -293,7 +296,7 @@ class ToolbarActionRow extends StatelessWidget {
               Icon(
                 Icons.timer_outlined,
                 size: 17,
-                color: active ? const Color(0xFF60A5FA) : Colors.white70,
+                color: active ? AppColors.accent : Colors.white70,
               ),
               if (active) ...[
                 const SizedBox(width: 3),
@@ -302,7 +305,7 @@ class ToolbarActionRow extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF93C5FD),
+                    color: AppColors.accentLight,
                   ),
                 ),
               ],
@@ -351,14 +354,14 @@ class ToolbarActionRow extends StatelessWidget {
           vertical: 10,
         ),
         decoration: BoxDecoration(
-          color: const Color(0xFF282B36),
+          color: AppColors.control,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: const Color(0xFF383C4A)),
         ),
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.smart_toy_outlined, size: 17, color: Color(0xFF34D399)),
+            Icon(Icons.smart_toy_outlined, size: 17, color: AppColors.successLight),
             SizedBox(width: 6),
             Text(
               '에이전트 복사',
@@ -384,15 +387,15 @@ class ToolbarActionRow extends StatelessWidget {
           isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
           size: 19,
         ),
-        color: isPinned ? const Color(0xFF60A5FA) : Colors.white70,
+        color: isPinned ? AppColors.accent : Colors.white70,
         style: IconButton.styleFrom(
           backgroundColor: isPinned
-              ? const Color(0xFF3B82F6).withValues(alpha: 0.25)
-              : const Color(0xFF282B36),
+              ? AppColors.primary.withValues(alpha: 0.25)
+              : AppColors.control,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: isPinned
-                ? const BorderSide(color: Color(0xFF60A5FA), width: 1.2)
+                ? const BorderSide(color: AppColors.accent, width: 1.2)
                 : BorderSide.none,
           ),
         ),
@@ -407,7 +410,7 @@ class ToolbarActionRow extends StatelessWidget {
       enabled: !isExportBusy,
       icon: Icon(
         Icons.arrow_drop_down_rounded,
-        color: autoSaveEnabled ? const Color(0xFF34D399) : null,
+        color: autoSaveEnabled ? AppColors.successLight : null,
       ),
       onSelected: (action) {
         switch (action) {

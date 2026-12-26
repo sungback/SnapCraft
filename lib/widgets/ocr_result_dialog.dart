@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../theme/app_colors.dart';
 
 /// 로컬 OCR로 추출한 텍스트를 확인·수정한 뒤 클립보드로 다시 복사할 수 있는 다이얼로그
 class OcrResultDialog extends StatefulWidget {
@@ -49,7 +50,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
     final length = _controller.text.length;
 
     return AlertDialog(
-      backgroundColor: const Color(0xFF222530),
+      backgroundColor: AppColors.panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: Color(0xFF3B4154), width: 1),
@@ -62,12 +63,12 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: const Color(0xFF3B82F6).withValues(alpha: 0.18),
+              color: AppColors.primary.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(
               Icons.document_scanner_rounded,
-              color: Color(0xFF60A5FA),
+              color: AppColors.accent,
               size: 20,
             ),
           ),
@@ -95,7 +96,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
           decoration: BoxDecoration(
             color: const Color(0xFF181A22),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF2E323E)),
+            border: Border.all(color: AppColors.border),
           ),
           padding: const EdgeInsets.all(12),
           child: TextField(
@@ -132,7 +133,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
           ),
           label: Text(_copied ? '복사됨' : '클립보드 복사'),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF3B82F6),
+            backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
           ),
         ),

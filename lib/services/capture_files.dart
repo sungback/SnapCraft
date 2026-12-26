@@ -7,13 +7,16 @@ import 'package:path_provider/path_provider.dart';
 /// 캡처 원본 임시 파일(`snap_craft_captures`)과 클립보드 내보내기 파일(`snap_craft_clipboard`)의
 /// 디렉터리 생성, 이미지 디코딩, 7일 지난 오래된 파일 정리를 담당합니다.
 class CaptureFiles {
+  static const String capturesDirName = 'snap_craft_captures';
+  static const String clipboardDirName = 'snap_craft_clipboard';
+
   static final RegExp _staleFilePattern = RegExp(
     r'^(snap(_(import|paste|crop))?|clipboard|agent)_\d+\.png$',
   );
 
   static Future<Directory> ensureCapturesDir() async {
     final temp = await getTemporaryDirectory();
-    final dir = Directory('${temp.path}/snap_craft_captures');
+    final dir = Directory('${temp.path}/$capturesDirName');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -22,7 +25,7 @@ class CaptureFiles {
 
   static Future<Directory> ensureClipboardDir() async {
     final temp = await getTemporaryDirectory();
-    final dir = Directory('${temp.path}/snap_craft_clipboard');
+    final dir = Directory('${temp.path}/$clipboardDirName');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -57,7 +60,7 @@ class CaptureFiles {
     final clipboardUri = clipboardPath == null
         ? null
         : File(clipboardPath).absolute.uri.normalizePath();
-    for (final name in ['snap_craft_captures', 'snap_craft_clipboard']) {
+    for (final name in [capturesDirName, clipboardDirName]) {
       final dir = Directory('${temp.path}/$name');
       if (!await dir.exists()) continue;
       await for (final entry in dir.list(followLinks: false)) {

@@ -83,9 +83,9 @@ class WorkspaceController extends ChangeNotifier {
   double get strokeWidth => _strokeWidth;
   bool get isCropping => _isCropping;
   Rect? get cropRect => _cropRect;
-  bool get isOcrRunning => _isOcrRunning;
   bool get isCapturing => _isCapturing;
   int get captureDelaySeconds => _captureDelaySeconds;
+  @visibleForTesting
   int? get countdownRemaining => _countdownRemaining;
   bool get isCountingDown => _countdownRemaining != null;
   String? get saveDirectory => _exportCoordinator.saveDirectory;
@@ -197,15 +197,10 @@ class WorkspaceController extends ChangeNotifier {
           current.annotations[idx] = ann.copyWith(strokeWidth: width);
           _statusMessage = '${ann.tool.label} 주석 굵기를 변경했습니다.';
           triggerBlurCopy = ann.tool == AnnotationTool.blur;
-          if (triggerBlurCopy) {
-            _historyStore.syncSensitiveItemPersistence(
-              current,
-              selectedIdProvider: () => _selectedItem?.id,
-              onUpdated: _notify,
-            );
-          } else {
-            _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
-          }
+          _persistAfterAnnotationChange(
+            current,
+            touchesSensitive: triggerBlurCopy,
+          );
         }
       }
     }
@@ -456,6 +451,21 @@ class WorkspaceController extends ChangeNotifier {
     }
   }
 
+  void _persistAfterAnnotationChange(
+    CaptureItem item, {
+    required bool touchesSensitive,
+  }) {
+    if (touchesSensitive) {
+      _historyStore.syncSensitiveItemPersistence(
+        item,
+        selectedIdProvider: () => _selectedItem?.id,
+        onUpdated: _notify,
+      );
+    } else {
+      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
+    }
+  }
+
   void addAnnotation(AnnotationItem annotation) {
     final current = _selectedItem;
     if (current == null) return;
@@ -464,16 +474,12 @@ class WorkspaceController extends ChangeNotifier {
     _selectedAnnotationId = annotation.id;
     _statusMessage = '${annotation.tool.label} 주석이 추가되었습니다.';
     _notify();
-    if (annotation.tool == AnnotationTool.redaction ||
-        annotation.tool == AnnotationTool.blur) {
-      _historyStore.syncSensitiveItemPersistence(
-        current,
-        selectedIdProvider: () => _selectedItem?.id,
-        onUpdated: _notify,
-      );
-    } else {
-      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
-    }
+    _persistAfterAnnotationChange(
+      current,
+      touchesSensitive:
+          annotation.tool == AnnotationTool.redaction ||
+          annotation.tool == AnnotationTool.blur,
+    );
 
     if (annotation.tool == AnnotationTool.redaction) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
@@ -501,15 +507,7 @@ class WorkspaceController extends ChangeNotifier {
     _selectedAnnotationId = updated.id;
     _statusMessage = '${updated.tool.label} 주석을 수정했습니다.';
     _notify();
-    if (touchesSensitive) {
-      _historyStore.syncSensitiveItemPersistence(
-        current,
-        selectedIdProvider: () => _selectedItem?.id,
-        onUpdated: _notify,
-      );
-    } else {
-      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
-    }
+    _persistAfterAnnotationChange(current, touchesSensitive: touchesSensitive);
 
     if (updated.tool == AnnotationTool.redaction) {
       unawaited(copyToClipboard(reason: ClipboardCopyReason.redaction));
@@ -532,59 +530,34 @@ class WorkspaceController extends ChangeNotifier {
     }
     _statusMessage = '${removed.tool.label} 주석을 삭제했습니다.';
     _notify();
-    if (removed.tool == AnnotationTool.redaction ||
-        removed.tool == AnnotationTool.blur) {
-      _historyStore.syncSensitiveItemPersistence(
-        current,
-        selectedIdProvider: () => _selectedItem?.id,
-        onUpdated: _notify,
-      );
-    } else {
-      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
-    }
+    _persistAfterAnnotationChange(
+      current,
+      touchesSensitive:
+          removed.tool == AnnotationTool.redaction ||
+          removed.tool == AnnotationTool.blur,
+    );
   }
 
-  void undo() {
+  void _applyHistoryStep({required bool isUndo}) {
     final current = _selectedItem;
     if (current == null) return;
     final hadSensitive = current.hasSensitiveAnnotations;
-    final previous = current.undo();
-    if (previous == null) return;
+    final entry = isUndo ? current.undo() : current.redo();
+    if (entry == null) return;
     _exportCoordinator.invalidatePendingClipboard();
     _syncSelection(current);
-    _statusMessage = '실행 취소됨 (${previous.actionLabel})';
+    final prefix = isUndo ? '실행 취소됨' : '다시 실행됨';
+    _statusMessage = '$prefix (${entry.actionLabel})';
     _notify();
-    if (hadSensitive || current.hasSensitiveAnnotations) {
-      _historyStore.syncSensitiveItemPersistence(
-        current,
-        selectedIdProvider: () => _selectedItem?.id,
-        onUpdated: _notify,
-      );
-    } else {
-      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
-    }
+    _persistAfterAnnotationChange(
+      current,
+      touchesSensitive: hadSensitive || current.hasSensitiveAnnotations,
+    );
   }
 
-  void redo() {
-    final current = _selectedItem;
-    if (current == null) return;
-    final hadSensitive = current.hasSensitiveAnnotations;
-    final next = current.redo();
-    if (next == null) return;
-    _exportCoordinator.invalidatePendingClipboard();
-    _syncSelection(current);
-    _statusMessage = '다시 실행됨 (${next.actionLabel})';
-    _notify();
-    if (hadSensitive || current.hasSensitiveAnnotations) {
-      _historyStore.syncSensitiveItemPersistence(
-        current,
-        selectedIdProvider: () => _selectedItem?.id,
-        onUpdated: _notify,
-      );
-    } else {
-      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
-    }
-  }
+  void undo() => _applyHistoryStep(isUndo: true);
+
+  void redo() => _applyHistoryStep(isUndo: false);
 
   void clearAnnotations() {
     final current = _selectedItem;
@@ -596,15 +569,7 @@ class WorkspaceController extends ChangeNotifier {
     _selectedAnnotationId = null;
     _statusMessage = '모든 마크업 주석을 초기화했습니다.';
     _notify();
-    if (hadSensitive) {
-      _historyStore.syncSensitiveItemPersistence(
-        current,
-        selectedIdProvider: () => _selectedItem?.id,
-        onUpdated: _notify,
-      );
-    } else {
-      _historyStore.scheduleSaveIndex(selectedId: _selectedItem?.id);
-    }
+    _persistAfterAnnotationChange(current, touchesSensitive: hadSensitive);
   }
 
   void toggleCrop() {
