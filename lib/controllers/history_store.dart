@@ -17,10 +17,15 @@ class HistoryStore {
   static const int maxHistoryBytes = 256 * 1024 * 1024;
   static const int maxDecodedInMemory = 3;
 
-  HistoryStore({required this._exportService, this._historyStorage});
+  HistoryStore({
+    required this._exportService,
+    this._historyStorage,
+    this.onPersistenceError,
+  });
 
   final ExportService _exportService;
   final HistoryStorageService? _historyStorage;
+  final void Function(Object error)? onPersistenceError;
   final List<CaptureItem> _history = [];
   final List<String> _decodedLru = <String>[];
   final Map<String, Future<bool>> _loadingImages = <String, Future<bool>>{};
@@ -88,7 +93,9 @@ class HistoryStore {
   void _trackPersistenceTask(Future<void> task) {
     late final Future<void> tracked;
     tracked = task
-        .catchError((Object _) {})
+        .catchError((Object error) {
+          if (!_disposed) onPersistenceError?.call(error);
+        })
         .whenComplete(() => _persistenceTasks.remove(tracked));
     _persistenceTasks.add(tracked);
   }
@@ -152,7 +159,11 @@ class HistoryStore {
       forceOverwrite: true,
       prepareBytes: () async {
         if (item.hasSensitiveAnnotations) {
-          return _exportService.renderSanitizedPng(item);
+          final bytes = await _exportService.renderSanitizedPng(item);
+          if (bytes.isEmpty) {
+            throw StateError('민감 주석 이미지 생성 실패');
+          }
+          return bytes;
         }
         return item.hasOriginalBytesInMemory ? item.originalBytes : null;
       },

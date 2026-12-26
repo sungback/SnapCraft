@@ -399,6 +399,46 @@ void main() {
       },
     );
 
+    test('민감 주석 저장 실패를 알리고 이후 저장을 다시 시도할 수 있다', () async {
+      var failWrites = false;
+      final failingStorage = HistoryStorageService(
+        directoryProvider: () async {
+          if (failWrites) throw const FileSystemException('injected failure');
+          return historyDir;
+        },
+      );
+      final controller = WorkspaceController(historyStorage: failingStorage);
+      addTearDown(controller.dispose);
+      final item = await _createCapture(tempDir, 'failure_test');
+      controller.addCaptureItem(item);
+      await controller.flushPersistence();
+
+      failWrites = true;
+      controller.addAnnotation(
+        const AnnotationItem(
+          id: 'sensitive',
+          tool: AnnotationTool.redaction,
+          color: Colors.black,
+          strokeWidth: 5,
+          points: [Offset(5, 5), Offset(30, 30)],
+        ),
+      );
+      await controller.flushPersistence();
+      expect(controller.statusMessage, contains('히스토리 저장 실패'));
+
+      failWrites = false;
+      controller.undo();
+      await controller.flushPersistence();
+      controller.redo();
+      await controller.flushPersistence();
+      final index = await File('${historyDir.path}/index.json').readAsString();
+      expect(index, isNot(contains('sensitive')));
+      expect(
+        await File('${historyDir.path}/images/failure_test.png').exists(),
+        isTrue,
+      );
+    });
+
     test('보안 가림 적용 시 디스크 이미지/썸네일에 병합 덮어쓰고 index.json에서 제외한다', () async {
       final controller1 = WorkspaceController(historyStorage: storage);
       final item = await _createCapture(

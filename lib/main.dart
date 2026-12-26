@@ -400,126 +400,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
             _isPinned && current != null && current.isImageLoaded;
 
         return CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
-                _controller.undo,
-            const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
-                _controller.undo,
-            const SingleActivator(
-              LogicalKeyboardKey.keyZ,
-              meta: true,
-              shift: true,
-            ): _controller.redo,
-            const SingleActivator(
-              LogicalKeyboardKey.keyZ,
-              control: true,
-              shift: true,
-            ): _controller.redo,
-            const SingleActivator(LogicalKeyboardKey.keyC, meta: true):
-                _copyToClipboard,
-            const SingleActivator(LogicalKeyboardKey.keyC, control: true):
-                _copyToClipboard,
-            const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
-                _saveToFile,
-            const SingleActivator(LogicalKeyboardKey.keyS, control: true):
-                _saveToFile,
-            const SingleActivator(LogicalKeyboardKey.keyO, meta: true):
-                _controller.openImageFile,
-            const SingleActivator(LogicalKeyboardKey.keyO, control: true):
-                _controller.openImageFile,
-            const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
-                _handlePasteShortcut,
-            const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-                _handlePasteShortcut,
-            const SingleActivator(LogicalKeyboardKey.delete): _handleDeleteKey,
-            const SingleActivator(LogicalKeyboardKey.backspace):
-                _handleDeleteKey,
-            const SingleActivator(LogicalKeyboardKey.escape): _handleEscapeKey,
-            const SingleActivator(LogicalKeyboardKey.enter): () {
-              if (!_isPinned) _controller.applyCrop();
-            },
-            const SingleActivator(LogicalKeyboardKey.equal, meta: true): () =>
-                _canvasKey.currentState?.zoomIn(),
-            const SingleActivator(
-              LogicalKeyboardKey.equal,
-              control: true,
-            ): () =>
-                _canvasKey.currentState?.zoomIn(),
-            const SingleActivator(
-              LogicalKeyboardKey.numpadAdd,
-              meta: true,
-            ): () =>
-                _canvasKey.currentState?.zoomIn(),
-            const SingleActivator(
-              LogicalKeyboardKey.numpadAdd,
-              control: true,
-            ): () =>
-                _canvasKey.currentState?.zoomIn(),
-            const SingleActivator(LogicalKeyboardKey.minus, meta: true): () =>
-                _canvasKey.currentState?.zoomOut(),
-            const SingleActivator(
-              LogicalKeyboardKey.minus,
-              control: true,
-            ): () =>
-                _canvasKey.currentState?.zoomOut(),
-            const SingleActivator(
-              LogicalKeyboardKey.numpadSubtract,
-              meta: true,
-            ): () =>
-                _canvasKey.currentState?.zoomOut(),
-            const SingleActivator(
-              LogicalKeyboardKey.numpadSubtract,
-              control: true,
-            ): () =>
-                _canvasKey.currentState?.zoomOut(),
-            const SingleActivator(LogicalKeyboardKey.digit0, meta: true): () =>
-                _canvasKey.currentState?.resetZoom(),
-            const SingleActivator(
-              LogicalKeyboardKey.digit0,
-              control: true,
-            ): () =>
-                _canvasKey.currentState?.resetZoom(),
-            const SingleActivator(LogicalKeyboardKey.numpad0, meta: true): () =>
-                _canvasKey.currentState?.resetZoom(),
-            const SingleActivator(
-              LogicalKeyboardKey.numpad0,
-              control: true,
-            ): () =>
-                _canvasKey.currentState?.resetZoom(),
-            const SingleActivator(LogicalKeyboardKey.keyV): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.select),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyP): () =>
-                _ifNotEditing(() => _controller.selectTool(AnnotationTool.pen)),
-            const SingleActivator(LogicalKeyboardKey.keyH): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.highlighter),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyR): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.rectangle),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyO): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.ellipse),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyA): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.arrow),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyT): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.text),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyN): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.stepCounter),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyM): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.redaction),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyB): () => _ifNotEditing(
-              () => _controller.selectTool(AnnotationTool.blur),
-            ),
-            const SingleActivator(LogicalKeyboardKey.keyC): () =>
-                _ifNotEditing(() {
-                  if (!_isPinned) _controller.toggleCrop();
-                }),
-          },
+          bindings: _shortcutBindings(),
           child: Focus(
             autofocus: true,
             child: isPinnedView
@@ -701,6 +582,87 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       },
     );
   }
+
+  Map<ShortcutActivator, VoidCallback> _shortcutBindings() => {
+    const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+        _controller.undo,
+    const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+        _controller.undo,
+    const SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true):
+        _controller.redo,
+    const SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true):
+        _controller.redo,
+    const SingleActivator(LogicalKeyboardKey.keyC, meta: true):
+        _copyToClipboard,
+    const SingleActivator(LogicalKeyboardKey.keyC, control: true):
+        _copyToClipboard,
+    const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _saveToFile,
+    const SingleActivator(LogicalKeyboardKey.keyS, control: true): _saveToFile,
+    const SingleActivator(LogicalKeyboardKey.keyO, meta: true):
+        _controller.openImageFile,
+    const SingleActivator(LogicalKeyboardKey.keyO, control: true):
+        _controller.openImageFile,
+    const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
+        _handlePasteShortcut,
+    const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+        _handlePasteShortcut,
+    const SingleActivator(LogicalKeyboardKey.delete): _handleDeleteKey,
+    const SingleActivator(LogicalKeyboardKey.backspace): _handleDeleteKey,
+    const SingleActivator(LogicalKeyboardKey.escape): _handleEscapeKey,
+    const SingleActivator(LogicalKeyboardKey.enter): () {
+      if (!_isPinned) _controller.applyCrop();
+    },
+    const SingleActivator(LogicalKeyboardKey.equal, meta: true): () =>
+        _canvasKey.currentState?.zoomIn(),
+    const SingleActivator(LogicalKeyboardKey.equal, control: true): () =>
+        _canvasKey.currentState?.zoomIn(),
+    const SingleActivator(LogicalKeyboardKey.numpadAdd, meta: true): () =>
+        _canvasKey.currentState?.zoomIn(),
+    const SingleActivator(LogicalKeyboardKey.numpadAdd, control: true): () =>
+        _canvasKey.currentState?.zoomIn(),
+    const SingleActivator(LogicalKeyboardKey.minus, meta: true): () =>
+        _canvasKey.currentState?.zoomOut(),
+    const SingleActivator(LogicalKeyboardKey.minus, control: true): () =>
+        _canvasKey.currentState?.zoomOut(),
+    const SingleActivator(LogicalKeyboardKey.numpadSubtract, meta: true): () =>
+        _canvasKey.currentState?.zoomOut(),
+    const SingleActivator(
+      LogicalKeyboardKey.numpadSubtract,
+      control: true,
+    ): () =>
+        _canvasKey.currentState?.zoomOut(),
+    const SingleActivator(LogicalKeyboardKey.digit0, meta: true): () =>
+        _canvasKey.currentState?.resetZoom(),
+    const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
+        _canvasKey.currentState?.resetZoom(),
+    const SingleActivator(LogicalKeyboardKey.numpad0, meta: true): () =>
+        _canvasKey.currentState?.resetZoom(),
+    const SingleActivator(LogicalKeyboardKey.numpad0, control: true): () =>
+        _canvasKey.currentState?.resetZoom(),
+    const SingleActivator(LogicalKeyboardKey.keyV): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.select)),
+    const SingleActivator(LogicalKeyboardKey.keyP): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.pen)),
+    const SingleActivator(LogicalKeyboardKey.keyH): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.highlighter)),
+    const SingleActivator(LogicalKeyboardKey.keyR): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.rectangle)),
+    const SingleActivator(LogicalKeyboardKey.keyO): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.ellipse)),
+    const SingleActivator(LogicalKeyboardKey.keyA): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.arrow)),
+    const SingleActivator(LogicalKeyboardKey.keyT): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.text)),
+    const SingleActivator(LogicalKeyboardKey.keyN): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.stepCounter)),
+    const SingleActivator(LogicalKeyboardKey.keyM): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.redaction)),
+    const SingleActivator(LogicalKeyboardKey.keyB): () =>
+        _ifNotEditing(() => _controller.selectTool(AnnotationTool.blur)),
+    const SingleActivator(LogicalKeyboardKey.keyC): () => _ifNotEditing(() {
+      if (!_isPinned) _controller.toggleCrop();
+    }),
+  };
 
   Widget _buildLoadingCanvasPlaceholder(CaptureItem item) {
     final thumb = item.thumbnailImage;

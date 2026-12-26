@@ -269,25 +269,7 @@ class AnnotationCanvasState extends State<AnnotationCanvas> {
     final startPt = viewport.toImageCoordinates(details.localPosition);
 
     if (widget.isCropping) {
-      final clampedStart = _clampToImage(startPt);
-      _cropStartPoint = clampedStart;
-      final existing = widget.cropRect;
-      if (existing != null && !existing.isEmpty) {
-        _cropDragMode = _resolveCropDragMode(
-          clampedStart,
-          existing,
-          viewport.scale,
-        );
-        _cropInitialRect = existing;
-      } else {
-        _cropDragMode = _CropDragMode.create;
-        _cropInitialRect = null;
-      }
-      if (_cropDragMode == _CropDragMode.create) {
-        widget.onCropRectChanged?.call(
-          Rect.fromPoints(clampedStart, clampedStart),
-        );
-      }
+      _startCropDrag(startPt, viewport.scale);
       return;
     }
 
@@ -347,6 +329,24 @@ class AnnotationCanvasState extends State<AnnotationCanvas> {
         points: [startPt],
       );
     });
+  }
+
+  void _startCropDrag(Offset startPt, double scale) {
+    final clampedStart = _clampToImage(startPt);
+    _cropStartPoint = clampedStart;
+    final existing = widget.cropRect;
+    if (existing != null && !existing.isEmpty) {
+      _cropDragMode = _resolveCropDragMode(clampedStart, existing, scale);
+      _cropInitialRect = existing;
+    } else {
+      _cropDragMode = _CropDragMode.create;
+      _cropInitialRect = null;
+    }
+    if (_cropDragMode == _CropDragMode.create) {
+      widget.onCropRectChanged?.call(
+        Rect.fromPoints(clampedStart, clampedStart),
+      );
+    }
   }
 
   Rect _updateCropRect(Offset current) {

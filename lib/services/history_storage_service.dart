@@ -171,7 +171,7 @@ class HistoryStorageService {
           }
         }
         if (sourceBytes == null || sourceBytes.isEmpty) {
-          return;
+          throw StateError('히스토리 이미지 원본이 없습니다: ${item.id}');
         }
         await _writeBytesAtomic(imageFile, sourceBytes);
       }
@@ -219,6 +219,7 @@ class HistoryStorageService {
       }
     } catch (e) {
       debugPrint('히스토리 에셋 저장 실패(${item.id}): $e');
+      rethrow;
     }
   }
 
@@ -266,10 +267,8 @@ class HistoryStorageService {
     _writeQueue = next.catchError((Object e) {
       debugPrint('히스토리 인덱스 저장 실패: $e');
     });
-    return _writeQueue.whenComplete(() {
-      if (_pendingIndex == null) {
-        _scheduledIndexFlush = null;
-      }
+    return next.whenComplete(() {
+      _scheduledIndexFlush = null;
     });
   }
 

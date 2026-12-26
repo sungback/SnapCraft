@@ -42,6 +42,9 @@ class WorkspaceController extends ChangeNotifier {
     _historyStore = HistoryStore(
       exportService: _exportService,
       historyStorage: resolvedStorage,
+      onPersistenceError: (error) {
+        _setStatus('히스토리 저장 실패: $error');
+      },
     );
     _exportCoordinator = ExportCoordinator(
       exportSettings: exportSettings ?? ExportSettingsService(),
@@ -392,14 +395,7 @@ class WorkspaceController extends ChangeNotifier {
         return;
       }
 
-      _exportCoordinator.invalidatePendingClipboard();
-      _isCropping = false;
-      _cropRect = null;
-      final trimmed = addCaptureItem(item);
-      _setStatus(
-        '이미지 열기 완료 (${item.resolutionLabel})'
-        '${trimmed ? ' · 보관 한도에 도달해 오래된 항목을 정리했습니다.' : ''}',
-      );
+      _completeImageImport(item, '이미지 열기 완료');
     } catch (e) {
       if (!_disposed) {
         _setStatus('이미지 열기 실패: $e');
@@ -429,19 +425,23 @@ class WorkspaceController extends ChangeNotifier {
       }
       if (item == null) return;
 
-      _exportCoordinator.invalidatePendingClipboard();
-      _isCropping = false;
-      _cropRect = null;
-      final trimmed = addCaptureItem(item);
-      _setStatus(
-        '클립보드 이미지 붙여넣기 완료 (${item.resolutionLabel})'
-        '${trimmed ? ' · 보관 한도에 도달해 오래된 항목을 정리했습니다.' : ''}',
-      );
+      _completeImageImport(item, '클립보드 이미지 붙여넣기 완료');
     } catch (e) {
       if (!_disposed) {
         _setStatus('클립보드 이미지 불러오기 실패: $e');
       }
     }
+  }
+
+  void _completeImageImport(CaptureItem item, String message) {
+    _exportCoordinator.invalidatePendingClipboard();
+    _isCropping = false;
+    _cropRect = null;
+    final trimmed = addCaptureItem(item);
+    _setStatus(
+      '$message (${item.resolutionLabel})'
+      '${trimmed ? ' · 보관 한도에 도달해 오래된 항목을 정리했습니다.' : ''}',
+    );
   }
 
   void _syncSelection(CaptureItem item) {
