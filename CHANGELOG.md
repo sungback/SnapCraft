@@ -2,6 +2,11 @@
 
 버전별 주요 변경 사항. 진행 중/예정 작업은 `TASKS.md`를 참조하세요.
 
+## v1.0.48
+- CI 품질 게이트 및 정적 분석 엄격화:
+  - GitHub Actions `quality` 잡 추가: 포맷 검사, `flutter analyze`, 미사용 의존성·고립 파일 검사(`tool/check_quality.dart`), 중복 코드 검사(`jscpd`), 테스트 커버리지 요약(`publish-release` 차단 조건 연동)
+  - `analysis_options.yaml`에 `strict-casts`, `strict-raw-types`, `unawaited_futures` 등 규칙 강화 및 전체 Dart 코드 포맷·린트 일괄 정리(`TrayService.handleMenuAction` `await` 처리 포함)
+
 ## v1.0.47
 - 죽은 코드 정리 및 중복 제거 리팩터링:
   - 미사용 코드·의존성(`cupertino_icons`, `openMacScreenRecordingSettings`, `containsId`, `isOcrRunning`, `TrayService._initialized`, `annotationStrokeWidths`, `UpdateService.isNewerVersion`) 제거 및 테스트 전용 API(`@visibleForTesting`) 명시
