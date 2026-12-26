@@ -456,9 +456,7 @@ class HistoryStorageService {
   Future<void> cleanOrphanFiles(Set<String> activeIds) async {
     try {
       final layout = await _ensureLayout();
-      final activeNames = activeIds
-          .map((id) => '${_safeId(id)}.png')
-          .toSet();
+      final activeNames = activeIds.map((id) => '${_safeId(id)}.png').toSet();
       for (final dir in [layout.images, layout.thumbs]) {
         if (!await dir.exists()) continue;
         await for (final entry in dir.list(followLinks: false)) {

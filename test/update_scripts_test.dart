@@ -205,28 +205,37 @@ void main() {
       expect(script, contains("'/MIR'"));
       expect(script, contains(r'if ($ForceOverwrite) { $robocopyArgs += @'));
       expect(script, contains('Copy-Bundle \$backup \$Target -ForceOverwrite'));
-      expect(script, contains('Remove-Item -LiteralPath \$Source -Recurse -Force'));
+      expect(
+        script,
+        contains('Remove-Item -LiteralPath \$Source -Recurse -Force'),
+      );
       expect(script, isNot(contains('Remove-Item -LiteralPath \$backup')));
     });
 
-    test('cleanStaleUpdateFiles removes leftover install_* directories', () async {
-      final tempRoot = await Directory.systemTemp.createTemp('snapcraft_clean_');
-      addTearDown(() => tempRoot.deleteSync(recursive: true));
+    test(
+      'cleanStaleUpdateFiles removes leftover install_* directories',
+      () async {
+        final tempRoot = await Directory.systemTemp.createTemp(
+          'snapcraft_clean_',
+        );
+        addTearDown(() => tempRoot.deleteSync(recursive: true));
 
-      final updateRoot = Directory('${tempRoot.path}/snap_craft_update')
-        ..createSync();
-      final staleInstall = Directory('${updateRoot.path}/install_abc')
-        ..createSync();
-      File('${staleInstall.path}/SnapCraft-Windows-x64.zip')
-          .writeAsStringSync('zip');
-      final unrelated = Directory('${updateRoot.path}/other_dir')..createSync();
+        final updateRoot = Directory('${tempRoot.path}/snap_craft_update')
+          ..createSync();
+        final staleInstall = Directory('${updateRoot.path}/install_abc')
+          ..createSync();
+        File('${staleInstall.path}/SnapCraft-Windows-x64.zip')
+            .writeAsStringSync('zip');
+        final unrelated = Directory('${updateRoot.path}/other_dir')
+          ..createSync();
 
-      await UpdateService.instance.cleanStaleUpdateFiles(
-        tempDirOverride: tempRoot,
-      );
+        await UpdateService.instance.cleanStaleUpdateFiles(
+          tempDirOverride: tempRoot,
+        );
 
-      expect(await staleInstall.exists(), isFalse);
-      expect(await unrelated.exists(), isTrue);
-    });
+        expect(await staleInstall.exists(), isFalse);
+        expect(await unrelated.exists(), isTrue);
+      },
+    );
   });
 }

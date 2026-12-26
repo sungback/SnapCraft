@@ -68,10 +68,7 @@ void main() {
       // Cancel recording -> resumes all 3 global hotkeys
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
-      expect(
-        calls,
-        ['unregisterAll', 'register', 'register', 'register'],
-      );
+      expect(calls, ['unregisterAll', 'register', 'register', 'register']);
       calls.clear();
 
       // Start recording again, then close dialog without saving -> resumes on dispose
@@ -82,10 +79,7 @@ void main() {
 
       await tester.tap(find.text('닫기'));
       await tester.pumpAndSettle();
-      expect(
-        calls,
-        ['unregisterAll', 'register', 'register', 'register'],
-      );
+      expect(calls, ['unregisterAll', 'register', 'register', 'register']);
     },
   );
 }

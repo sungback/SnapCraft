@@ -29,7 +29,6 @@ class HotkeyService {
       Platform.isMacOS ? HotKeyModifier.meta : HotKeyModifier.control,
       HotKeyModifier.shift,
     ],
-    scope: HotKeyScope.system,
   );
 
   HotKey get defaultScreenHotKey => HotKey(
@@ -38,7 +37,6 @@ class HotkeyService {
       Platform.isMacOS ? HotKeyModifier.meta : HotKeyModifier.control,
       HotKeyModifier.shift,
     ],
-    scope: HotKeyScope.system,
   );
 
   HotKey get defaultWindowHotKey => HotKey(
@@ -47,7 +45,6 @@ class HotkeyService {
       Platform.isMacOS ? HotKeyModifier.meta : HotKeyModifier.control,
       HotKeyModifier.shift,
     ],
-    scope: HotKeyScope.system,
   );
 
   /// 저장된 단축키를 불러와 OS에 일괄 등록합니다. 등록 실패 시에도 앱 실행은 유지합니다.
@@ -130,7 +127,6 @@ class HotkeyService {
     final scopedHotKey = HotKey(
       key: newHotKey.key,
       modifiers: newHotKey.modifiers,
-      scope: HotKeyScope.system,
     );
     _hotKeys[mode] = scopedHotKey;
 

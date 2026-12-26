@@ -90,10 +90,8 @@ class AgentTemplateService {
         return;
       }
       final parsed = decoded
-          .whereType<Map>()
-          .map(
-            (m) => AgentPromptTemplate.fromJson(Map<String, dynamic>.from(m)),
-          )
+          .whereType<Map<String, dynamic>>()
+          .map(AgentPromptTemplate.fromJson)
           .where((t) => t.id.isNotEmpty && t.name.trim().isNotEmpty)
           .toList();
       _templates = parsed.isEmpty ? List.of(defaultTemplates) : parsed;

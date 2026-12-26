@@ -85,9 +85,7 @@ class AnnotationItem {
       'tool': tool.name,
       'color': color.toARGB32(),
       'strokeWidth': strokeWidth,
-      'points': points
-          .map((p) => <double>[p.dx, p.dy])
-          .toList(growable: false),
+      'points': points.map((p) => <double>[p.dx, p.dy]).toList(growable: false),
       if (text != null) 'text': text,
     };
   }
@@ -266,7 +264,8 @@ class AnnotationItem {
           maxX = math.max(maxX, pt.dx);
           maxY = math.max(maxY, pt.dy);
         }
-        final pad = (tool == AnnotationTool.highlighter
+        final pad =
+            (tool == AnnotationTool.highlighter
                 ? strokeWidth * 1.6
                 : strokeWidth / 2) +
             8;
@@ -299,7 +298,8 @@ class AnnotationItem {
             tolerance + strokeWidth;
       case AnnotationTool.pen:
       case AnnotationTool.highlighter:
-        final threshold = tolerance +
+        final threshold =
+            tolerance +
             (tool == AnnotationTool.highlighter
                 ? strokeWidth * 1.6
                 : strokeWidth / 2);
@@ -321,8 +321,10 @@ class AnnotationItem {
     final ab = b - a;
     final lenSq = ab.dx * ab.dx + ab.dy * ab.dy;
     if (lenSq == 0) return (p - a).distance;
-    final t = (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / lenSq)
-        .clamp(0.0, 1.0);
+    final t = (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / lenSq).clamp(
+      0.0,
+      1.0,
+    );
     final proj = Offset(a.dx + t * ab.dx, a.dy + t * ab.dy);
     return (p - proj).distance;
   }

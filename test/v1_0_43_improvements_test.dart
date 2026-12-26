@@ -26,9 +26,8 @@ Future<CaptureItem> _createTestCaptureItem({
   final picture = recorder.endRecording();
   final image = await picture.toImage(width, height);
   picture.dispose();
-  final bytes = (await image.toByteData(
-    format: ui.ImageByteFormat.png,
-  ))!.buffer.asUint8List();
+  final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer
+      .asUint8List();
   return CaptureItem(
     id: id,
     filePath: 'unused.png',
@@ -45,9 +44,7 @@ Future<({int width, int height, Uint8List rgba})> _decodePng(
   final codec = await ui.instantiateImageCodec(pngBytes);
   final image = (await codec.getNextFrame()).image;
   try {
-    final rgba = (await image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    ))!.buffer.asUint8List();
+    final rgba = (await image.toByteData())!.buffer.asUint8List();
     return (width: image.width, height: image.height, rgba: rgba);
   } finally {
     image.dispose();
@@ -63,81 +60,87 @@ void main() {
   });
 
   group('AnnotationTool.ellipse & AnnotationItem.resized', () {
-    test('ellipse hitTest and renderAnnotatedPng produce visible pixels', () async {
-      final item = await _createTestCaptureItem(width: 80, height: 60);
-      addTearDown(item.dispose);
+    test(
+      'ellipse hitTest and renderAnnotatedPng produce visible pixels',
+      () async {
+        final item = await _createTestCaptureItem(width: 80, height: 60);
+        addTearDown(item.dispose);
 
-      const ellipse = AnnotationItem(
-        id: 'e1',
-        tool: AnnotationTool.ellipse,
-        color: Colors.red,
-        strokeWidth: 4,
-        points: [Offset(10, 10), Offset(70, 50)],
-      );
-      expect(ellipse.hitTest(const Offset(40, 30)), isTrue);
-      expect(ellipse.hitTest(const Offset(0, 0), tolerance: 5), isFalse);
+        const ellipse = AnnotationItem(
+          id: 'e1',
+          tool: AnnotationTool.ellipse,
+          color: Colors.red,
+          strokeWidth: 4,
+          points: [Offset(10, 10), Offset(70, 50)],
+        );
+        expect(ellipse.hitTest(const Offset(40, 30)), isTrue);
+        expect(ellipse.hitTest(const Offset(0, 0), tolerance: 5), isFalse);
 
-      item.annotations.add(ellipse);
-      final png = await ExportService.instance.renderAnnotatedPng(item);
-      final decoded = await _decodePng(png);
-      expect(decoded.width, 80);
-      expect(decoded.height, 60);
+        item.annotations.add(ellipse);
+        final png = await ExportService.instance.renderAnnotatedPng(item);
+        final decoded = await _decodePng(png);
+        expect(decoded.width, 80);
+        expect(decoded.height, 60);
 
-      // Should differ from pure white background.
-      var hasNonWhite = false;
-      for (var i = 0; i < decoded.rgba.length; i += 4) {
-        if (decoded.rgba[i] != 255 ||
-            decoded.rgba[i + 1] != 255 ||
-            decoded.rgba[i + 2] != 255) {
-          hasNonWhite = true;
-          break;
+        // Should differ from pure white background.
+        var hasNonWhite = false;
+        for (var i = 0; i < decoded.rgba.length; i += 4) {
+          if (decoded.rgba[i] != 255 ||
+              decoded.rgba[i + 1] != 255 ||
+              decoded.rgba[i + 2] != 255) {
+            hasNonWhite = true;
+            break;
+          }
         }
-      }
-      expect(hasNonWhite, isTrue);
-    });
+        expect(hasNonWhite, isTrue);
+      },
+    );
 
-    test('resized updates corners for rect/ellipse and endpoints for arrow', () {
-      const rect = AnnotationItem(
-        id: 'r1',
-        tool: AnnotationTool.rectangle,
-        color: Colors.blue,
-        strokeWidth: 3,
-        points: [Offset(20, 20), Offset(60, 60)],
-      );
-      expect(rect.isResizable, isTrue);
-      expect(rect.resizeHandles.length, 4);
+    test(
+      'resized updates corners for rect/ellipse and endpoints for arrow',
+      () {
+        const rect = AnnotationItem(
+          id: 'r1',
+          tool: AnnotationTool.rectangle,
+          color: Colors.blue,
+          strokeWidth: 3,
+          points: [Offset(20, 20), Offset(60, 60)],
+        );
+        expect(rect.isResizable, isTrue);
+        expect(rect.resizeHandles.length, 4);
 
-      final resizedBR = rect.resized(
-        AnnotationResizeHandle.bottomRight,
-        const Offset(80, 90),
-      );
-      expect(resizedBR.boundingRect, const Rect.fromLTRB(20, 20, 80, 90));
+        final resizedBR = rect.resized(
+          AnnotationResizeHandle.bottomRight,
+          const Offset(80, 90),
+        );
+        expect(resizedBR.boundingRect, const Rect.fromLTRB(20, 20, 80, 90));
 
-      final resizedTL = rect.resized(
-        AnnotationResizeHandle.topLeft,
-        const Offset(5, 10),
-      );
-      expect(resizedTL.boundingRect, const Rect.fromLTRB(5, 10, 60, 60));
+        final resizedTL = rect.resized(
+          AnnotationResizeHandle.topLeft,
+          const Offset(5, 10),
+        );
+        expect(resizedTL.boundingRect, const Rect.fromLTRB(5, 10, 60, 60));
 
-      const arrow = AnnotationItem(
-        id: 'a1',
-        tool: AnnotationTool.arrow,
-        color: Colors.green,
-        strokeWidth: 5,
-        points: [Offset(10, 10), Offset(50, 50)],
-      );
-      expect(arrow.resizeHandles.length, 2);
-      final movedStart = arrow.resized(
-        AnnotationResizeHandle.arrowStart,
-        const Offset(0, 5),
-      );
-      expect(movedStart.points, const [Offset(0, 5), Offset(50, 50)]);
-      final movedEnd = arrow.resized(
-        AnnotationResizeHandle.arrowEnd,
-        const Offset(90, 70),
-      );
-      expect(movedEnd.points, const [Offset(10, 10), Offset(90, 70)]);
-    });
+        const arrow = AnnotationItem(
+          id: 'a1',
+          tool: AnnotationTool.arrow,
+          color: Colors.green,
+          strokeWidth: 5,
+          points: [Offset(10, 10), Offset(50, 50)],
+        );
+        expect(arrow.resizeHandles.length, 2);
+        final movedStart = arrow.resized(
+          AnnotationResizeHandle.arrowStart,
+          const Offset(0, 5),
+        );
+        expect(movedStart.points, const [Offset(0, 5), Offset(50, 50)]);
+        final movedEnd = arrow.resized(
+          AnnotationResizeHandle.arrowEnd,
+          const Offset(90, 70),
+        );
+        expect(movedEnd.points, const [Offset(10, 10), Offset(90, 70)]);
+      },
+    );
   });
 
   group('WorkspaceController selection styling & delayed capture', () {
@@ -230,105 +233,106 @@ void main() {
   });
 
   group('ExportSettingsService & ExportService options', () {
-    test('persists halfScale and beautifyExport and renders expected dimensions', () async {
-      final settings = ExportSettingsService();
-      await settings.load();
-      expect(settings.exportHalfScale, isFalse);
-      expect(settings.beautifyExport, isFalse);
+    test(
+      'persists halfScale and beautifyExport and renders expected dimensions',
+      () async {
+        final settings = ExportSettingsService();
+        await settings.load();
+        expect(settings.exportHalfScale, isFalse);
+        expect(settings.beautifyExport, isFalse);
 
-      await settings.setExportHalfScale(true);
-      await settings.setBeautifyExport(true);
+        await settings.setExportHalfScale(true);
+        await settings.setBeautifyExport(true);
 
-      final reloaded = ExportSettingsService();
-      await reloaded.load();
-      expect(reloaded.exportHalfScale, isTrue);
-      expect(reloaded.beautifyExport, isTrue);
+        final reloaded = ExportSettingsService();
+        await reloaded.load();
+        expect(reloaded.exportHalfScale, isTrue);
+        expect(reloaded.beautifyExport, isTrue);
 
-      final item = await _createTestCaptureItem(width: 100, height: 80);
-      addTearDown(item.dispose);
+        final item = await _createTestCaptureItem();
+        addTearDown(item.dispose);
 
-      // Beautify adds 36px padding on each side -> 172x152
-      final beautifiedPng = await ExportService.instance.renderAnnotatedPng(
-        item,
-        beautify: true,
-      );
-      final beautifiedDecoded = await _decodePng(beautifiedPng);
-      expect(beautifiedDecoded.width, 172);
-      expect(beautifiedDecoded.height, 152);
+        // Beautify adds 36px padding on each side -> 172x152
+        final beautifiedPng = await ExportService.instance.renderAnnotatedPng(
+          item,
+          beautify: true,
+        );
+        final beautifiedDecoded = await _decodePng(beautifiedPng);
+        expect(beautifiedDecoded.width, 172);
+        expect(beautifiedDecoded.height, 152);
 
-      // HalfScale + beautify -> 86x76
-      final halfBeautifiedPng = await ExportService.instance.renderAnnotatedPng(
-        item,
-        halfScale: true,
-        beautify: true,
-      );
-      final halfBeautifiedDecoded = await _decodePng(halfBeautifiedPng);
-      expect(halfBeautifiedDecoded.width, 86);
-      expect(halfBeautifiedDecoded.height, 76);
+        // HalfScale + beautify -> 86x76
+        final halfBeautifiedPng = await ExportService.instance
+            .renderAnnotatedPng(item, halfScale: true, beautify: true);
+        final halfBeautifiedDecoded = await _decodePng(halfBeautifiedPng);
+        expect(halfBeautifiedDecoded.width, 86);
+        expect(halfBeautifiedDecoded.height, 76);
 
-      // HalfScale only -> 50x40
-      final halfPng = await ExportService.instance.renderAnnotatedPng(
-        item,
-        halfScale: true,
-      );
-      final halfDecoded = await _decodePng(halfPng);
-      expect(halfDecoded.width, 50);
-      expect(halfDecoded.height, 40);
-    });
+        // HalfScale only -> 50x40
+        final halfPng = await ExportService.instance.renderAnnotatedPng(
+          item,
+          halfScale: true,
+        );
+        final halfDecoded = await _decodePng(halfPng);
+        expect(halfDecoded.width, 50);
+        expect(halfDecoded.height, 40);
+      },
+    );
   });
 
   group('AnnotationCanvas interactions', () {
-    testWidgets('double-tap on text annotation opens edit dialog and updates text', (
-      tester,
-    ) async {
-      final item = (await tester.runAsync(
-        () => _createTestCaptureItem(width: 200, height: 200),
-      ))!;
-      addTearDown(item.dispose);
-      item.annotations.add(
-        const AnnotationItem(
-          id: 'txt-1',
-          tool: AnnotationTool.text,
-          color: Colors.white,
-          strokeWidth: 5.0,
-          points: [Offset(60, 60)],
-          text: '원본',
-        ),
-      );
+    testWidgets(
+      'double-tap on text annotation opens edit dialog and updates text',
+      (tester) async {
+        final item = (await tester.runAsync(
+          () => _createTestCaptureItem(width: 200, height: 200),
+        ))!;
+        addTearDown(item.dispose);
+        item.annotations.add(
+          const AnnotationItem(
+            id: 'txt-1',
+            tool: AnnotationTool.text,
+            color: Colors.white,
+            strokeWidth: 5.0,
+            points: [Offset(60, 60)],
+            text: '원본',
+          ),
+        );
 
-      AnnotationItem? updated;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 240,
-              height: 240,
-              child: AnnotationCanvas(
-                captureItem: item,
-                selectedTool: AnnotationTool.select,
-                selectedColor: Colors.red,
-                strokeWidth: 5.0,
-                onAddAnnotation: (_) {},
-                onUpdateAnnotation: (u) => updated = u,
+        AnnotationItem? updated;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 240,
+                height: 240,
+                child: AnnotationCanvas(
+                  captureItem: item,
+                  selectedTool: AnnotationTool.select,
+                  selectedColor: Colors.red,
+                  strokeWidth: 5.0,
+                  onAddAnnotation: (_) {},
+                  onUpdateAnnotation: (u) => updated = u,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      // scale == 1.0, origin == (20, 20) -> image (60, 60) is at widget (80, 80)
-      await tester.tapAt(const Offset(90, 90));
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.tapAt(const Offset(90, 90));
-      await tester.pumpAndSettle();
+        // scale == 1.0, origin == (20, 20) -> image (60, 60) is at widget (80, 80)
+        await tester.tapAt(const Offset(90, 90));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(const Offset(90, 90));
+        await tester.pumpAndSettle();
 
-      expect(find.text('텍스트 주석 편집'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '수정됨');
-      await tester.tap(find.text('적용'));
-      await tester.pumpAndSettle();
+        expect(find.text('텍스트 주석 편집'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), '수정됨');
+        await tester.tap(find.text('적용'));
+        await tester.pumpAndSettle();
 
-      expect(updated?.text, '수정됨');
-    });
+        expect(updated?.text, '수정됨');
+      },
+    );
 
     testWidgets('crop rect can be moved by dragging inside', (tester) async {
       final item = (await tester.runAsync(

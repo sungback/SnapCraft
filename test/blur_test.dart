@@ -44,24 +44,20 @@ void main() {
 
   tearDown(() => item.dispose());
 
-  AnnotationItem makeBlur(
-    List<Offset> points, {
-    double strokeWidth = 5.0,
-  }) => AnnotationItem(
-    id: 'blur-1',
-    tool: AnnotationTool.blur,
-    color: Colors.red,
-    strokeWidth: strokeWidth,
-    points: points,
-  );
+  AnnotationItem makeBlur(List<Offset> points, {double strokeWidth = 5.0}) =>
+      AnnotationItem(
+        id: 'blur-1',
+        tool: AnnotationTool.blur,
+        color: Colors.red,
+        strokeWidth: strokeWidth,
+        points: points,
+      );
 
   Future<Uint8List> decodePngRgba(Uint8List pngBytes) async {
     final codec = await ui.instantiateImageCodec(pngBytes);
     final image = (await codec.getNextFrame()).image;
     try {
-      return (await image.toByteData(
-        format: ui.ImageByteFormat.rawRgba,
-      ))!.buffer.asUint8List();
+      return (await image.toByteData())!.buffer.asUint8List();
     } finally {
       image.dispose();
       codec.dispose();
@@ -78,9 +74,7 @@ void main() {
     final picture = recorder.endRecording();
     final baseline = await picture.toImage(32, 24);
     try {
-      return (await baseline.toByteData(
-        format: ui.ImageByteFormat.rawRgba,
-      ))!.buffer.asUint8List();
+      return (await baseline.toByteData())!.buffer.asUint8List();
     } finally {
       baseline.dispose();
       picture.dispose();
@@ -93,9 +87,7 @@ void main() {
   }
 
   test('blur blends pixels inside rect and leaves outside untouched', () async {
-    item.annotations.add(
-      makeBlur([const Offset(8, 6), const Offset(24, 18)]),
-    );
+    item.annotations.add(makeBlur([const Offset(8, 6), const Offset(24, 18)]));
     final rendered = await decodePngRgba(
       await ExportService.instance.renderAnnotatedPng(item),
     );
@@ -127,30 +119,33 @@ void main() {
     }
   });
 
-  test('blur handles reversed fractional and out-of-bounds coordinates', () async {
-    for (final points in [
-      const [Offset(25.4, 19.2), Offset(7.8, 5.6)],
-      const [Offset(-10, -5), Offset(40, 30)],
-      const [Offset(40, 30), Offset(50, 40)],
-      const [Offset(16, 12)],
-    ]) {
-      item.annotations
-        ..clear()
-        ..add(makeBlur(points));
-      final bytes = await ExportService.instance.renderAnnotatedPng(item);
-      expect(bytes, isNotEmpty);
-    }
-  });
+  test(
+    'blur handles reversed fractional and out-of-bounds coordinates',
+    () async {
+      for (final points in [
+        const [Offset(25.4, 19.2), Offset(7.8, 5.6)],
+        const [Offset(-10, -5), Offset(40, 30)],
+        const [Offset(40, 30), Offset(50, 40)],
+        const [Offset(16, 12)],
+      ]) {
+        item.annotations
+          ..clear()
+          ..add(makeBlur(points));
+        final bytes = await ExportService.instance.renderAnnotatedPng(item);
+        expect(bytes, isNotEmpty);
+      }
+    },
+  );
 
   test('larger strokeWidth increases blurSigma and spread', () async {
-    final lightBlur = makeBlur(
-      [const Offset(4, 4), const Offset(28, 20)],
-      strokeWidth: 3.0,
-    );
-    final heavyBlur = makeBlur(
-      [const Offset(4, 4), const Offset(28, 20)],
-      strokeWidth: 9.0,
-    );
+    final lightBlur = makeBlur([
+      const Offset(4, 4),
+      const Offset(28, 20),
+    ], strokeWidth: 3.0);
+    final heavyBlur = makeBlur([
+      const Offset(4, 4),
+      const Offset(28, 20),
+    ], strokeWidth: 9.0);
     expect(heavyBlur.blurSigma, greaterThan(lightBlur.blurSigma));
 
     item.annotations
@@ -225,62 +220,68 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  test('WorkspaceController.addAnnotation triggers auto-copy for blur', () async {
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    const clipboard = MethodChannel('snap_craft/clipboard');
-    const pasteboard = MethodChannel('pasteboard');
-    final temp = await Directory.systemTemp.createTemp('snapcraft_blur_ctrl_');
-    final previousPaths = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = FakePathProvider(temp.path);
-
-    var copyCalls = 0;
-    Future<Object?> handle(MethodCall call) async {
-      if (call.method == 'copyImageAndFile' || call.method == 'writeImage') {
-        copyCalls++;
-        return true;
-      }
-      return null;
-    }
-
-    messenger.setMockMethodCallHandler(clipboard, handle);
-    messenger.setMockMethodCallHandler(pasteboard, handle);
-
-    final controller = WorkspaceController();
-    controller.addCaptureItem(
-      CaptureItem(
-        id: 'blur-ctrl-item',
-        filePath: '${temp.path}/source.png',
-        originalBytes: item.originalBytes,
-        decodedImage: item.decodedImage.clone(),
-        capturedAt: DateTime(2026),
-        mode: CaptureMode.region,
-      ),
-    );
-
-    try {
-      const doneMessage = '블러가 반영된 이미지를 클립보드에 자동 복사했습니다.';
-      final completed = Completer<void>();
-      void onUpdate() {
-        if (!completed.isCompleted && controller.statusMessage == doneMessage) {
-          completed.complete();
-        }
-      }
-
-      controller.addListener(onUpdate);
-      controller.addAnnotation(
-        makeBlur([const Offset(4, 4), const Offset(20, 16)]),
+  test(
+    'WorkspaceController.addAnnotation triggers auto-copy for blur',
+    () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const clipboard = MethodChannel('snap_craft/clipboard');
+      const pasteboard = MethodChannel('pasteboard');
+      final temp = await Directory.systemTemp.createTemp(
+        'snapcraft_blur_ctrl_',
       );
-      await completed.future.timeout(const Duration(seconds: 5));
-      controller.removeListener(onUpdate);
-      expect(copyCalls, greaterThanOrEqualTo(1));
-      expect(controller.statusMessage, doneMessage);
-    } finally {
-      controller.dispose();
-      PathProviderPlatform.instance = previousPaths;
-      messenger.setMockMethodCallHandler(clipboard, null);
-      messenger.setMockMethodCallHandler(pasteboard, null);
-      await temp.delete(recursive: true);
-    }
-  });
+      final previousPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = FakePathProvider(temp.path);
+
+      var copyCalls = 0;
+      Future<Object?> handle(MethodCall call) async {
+        if (call.method == 'copyImageAndFile' || call.method == 'writeImage') {
+          copyCalls++;
+          return true;
+        }
+        return null;
+      }
+
+      messenger.setMockMethodCallHandler(clipboard, handle);
+      messenger.setMockMethodCallHandler(pasteboard, handle);
+
+      final controller = WorkspaceController();
+      controller.addCaptureItem(
+        CaptureItem(
+          id: 'blur-ctrl-item',
+          filePath: '${temp.path}/source.png',
+          originalBytes: item.originalBytes,
+          decodedImage: item.decodedImage.clone(),
+          capturedAt: DateTime(2026),
+          mode: CaptureMode.region,
+        ),
+      );
+
+      try {
+        const doneMessage = '블러가 반영된 이미지를 클립보드에 자동 복사했습니다.';
+        final completed = Completer<void>();
+        void onUpdate() {
+          if (!completed.isCompleted &&
+              controller.statusMessage == doneMessage) {
+            completed.complete();
+          }
+        }
+
+        controller.addListener(onUpdate);
+        controller.addAnnotation(
+          makeBlur([const Offset(4, 4), const Offset(20, 16)]),
+        );
+        await completed.future.timeout(const Duration(seconds: 5));
+        controller.removeListener(onUpdate);
+        expect(copyCalls, greaterThanOrEqualTo(1));
+        expect(controller.statusMessage, doneMessage);
+      } finally {
+        controller.dispose();
+        PathProviderPlatform.instance = previousPaths;
+        messenger.setMockMethodCallHandler(clipboard, null);
+        messenger.setMockMethodCallHandler(pasteboard, null);
+        await temp.delete(recursive: true);
+      }
+    },
+  );
 }

@@ -15,6 +15,55 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  quality:
+    name: Quality Gate (Format, Analyze, Duplication, Coverage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.8'
+          channel: 'stable'
+          cache: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Check unused dependencies & orphan files
+        run: dart run tool/check_quality.dart
+
+      - name: Check code duplication (jscpd)
+        run: npx --yes jscpd --config .jscpd.json
+
+      - name: Run tests with coverage
+        run: |
+          flutter test --coverage
+          if [ -f coverage/lcov.info ]; then
+            awk -F: '
+              /^LF:/ { lf += $2 }
+              /^LH:/ { lh += $2 }
+              END {
+                pct = (lf > 0) ? (lh * 100.0 / lf) : 0.0
+                printf "Line coverage: %.2f%% (%d/%d lines)\n", pct, lh, lf
+                printf "### Line Coverage\n- **%.2f%%** (%d / %d lines)\n", pct, lh, lf >> ENVIRON["GITHUB_STEP_SUMMARY"]
+              }
+            ' coverage/lcov.info
+          fi
+
   build-macos:
     name: Build macOS (Apple Silicon arm64)
     runs-on: macos-latest
@@ -158,7 +207,7 @@ jobs:
 
   publish-release:
     name: Auto-Publish GitHub Release
-    needs: [build-macos, build-windows]
+    needs: [quality, build-macos, build-windows]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     steps:

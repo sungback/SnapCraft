@@ -94,9 +94,7 @@ class ExportCoordinator {
     try {
       await _exportSettings.setBeautifyExport(next);
       if (_disposed) return;
-      onStatus(
-        next ? '내보내기 배경 패딩·그림자 꾸미기가 켜졌습니다.' : '내보내기 배경 꾸미기가 꺼졌습니다.',
-      );
+      onStatus(next ? '내보내기 배경 패딩·그림자 꾸미기가 켜졌습니다.' : '내보내기 배경 꾸미기가 꺼졌습니다.');
     } catch (e) {
       if (!_disposed) {
         onStatus('배경 꾸미기 설정 실패: $e');

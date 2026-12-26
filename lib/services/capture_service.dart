@@ -24,7 +24,7 @@ class CaptureService {
     final sourceFile = File(sourcePath);
     if (!await sourceFile.exists()) return null;
     final bytes = await sourceFile.readAsBytes();
-    return createFromBytes(bytes, prefix: 'import');
+    return createFromBytes(bytes);
   }
 
   /// 바이트 데이터(클립보드/파일)로부터 PNG 정규화된 CaptureItem 생성
@@ -123,7 +123,6 @@ class CaptureService {
           mode: mode,
           imagePath: filePath,
           copyToClipboard: false,
-          silent: true,
         );
       }
 

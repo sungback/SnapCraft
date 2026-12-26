@@ -231,12 +231,10 @@ void main() {
   test(
     'stale cleanup removes expired import, paste, crop, and agent temp pngs',
     () async {
-      final capturesDir = await Directory(
-        '${temp.path}/snap_craft_captures',
-      ).create();
-      final clipboardDir = await Directory(
-        '${temp.path}/snap_craft_clipboard',
-      ).create();
+      final capturesDir = await Directory('${temp.path}/snap_craft_captures')
+          .create();
+      final clipboardDir = await Directory('${temp.path}/snap_craft_clipboard')
+          .create();
       final old = DateTime.now().subtract(const Duration(days: 8));
       final staleFiles = [
         await File('${capturesDir.path}/snap_1.png').writeAsString('s'),
@@ -310,38 +308,35 @@ void main() {
     skip: !(Platform.isMacOS || Platform.isWindows),
   );
 
-  test(
-    'subsequent agent copies delete replaced agent temp files and purge cleans item files',
-    () async {
+  test('subsequent agent copies delete replaced agent temp files and purge cleans item files', () async {
+    ExportService.instance.resetClipboardTracking();
+    final item = await capture(annotated: false);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async => null,
+        );
+    addTearDown(() {
       ExportService.instance.resetClipboardTracking();
-      final item = await capture(annotated: false);
+      item.dispose();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            SystemChannels.platform,
-            (call) async => null,
-          );
-      addTearDown(() {
-        ExportService.instance.resetClipboardTracking();
-        item.dispose();
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(SystemChannels.platform, null);
-      });
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
 
-      final firstText = await ExportService.instance.copyForAgent(
-        item,
-        template: '{path}',
-      );
-      final secondText = await ExportService.instance.copyForAgent(
-        item,
-        template: '{path}',
-      );
-      expect(firstText, isNotNull);
-      expect(secondText, isNotNull);
-      expect(await File(firstText!).exists(), isFalse);
-      expect(await File(secondText!).exists(), isTrue);
+    final firstText = await ExportService.instance.copyForAgent(
+      item,
+      template: '{path}',
+    );
+    final secondText = await ExportService.instance.copyForAgent(
+      item,
+      template: '{path}',
+    );
+    expect(firstText, isNotNull);
+    expect(secondText, isNotNull);
+    expect(await File(firstText!).exists(), isFalse);
+    expect(await File(secondText!).exists(), isTrue);
 
-      await ExportService.instance.purgeClipboardFilesForItem(item.id);
-      expect(await File(secondText).exists(), isFalse);
-    },
-  );
+    await ExportService.instance.purgeClipboardFilesForItem(item.id);
+    expect(await File(secondText).exists(), isFalse);
+  });
 }

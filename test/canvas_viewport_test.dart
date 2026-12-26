@@ -71,14 +71,8 @@ void main() {
         panOffset: Offset.zero,
       );
 
-      expect(
-        transform.zoomAround(0.1).zoom,
-        CanvasViewportTransform.minZoom,
-      );
-      expect(
-        transform.zoomAround(10.0).zoom,
-        CanvasViewportTransform.maxZoom,
-      );
+      expect(transform.zoomAround(0.1).zoom, CanvasViewportTransform.minZoom);
+      expect(transform.zoomAround(10.0).zoom, CanvasViewportTransform.maxZoom);
     });
   });
 }

@@ -112,7 +112,6 @@ class _PinnedCaptureViewState extends State<PinnedCaptureView> {
                           child: Slider(
                             value: _opacity,
                             min: 0.25,
-                            max: 1.0,
                             onChanged: _updateOpacity,
                           ),
                         ),

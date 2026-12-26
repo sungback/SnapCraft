@@ -597,7 +597,10 @@ class WorkspaceController extends ChangeNotifier {
   Future<void> applyCrop() async {
     final current = _selectedItem;
     final cropRect = _cropRect;
-    if (current == null || cropRect == null || !_isCropping || _isApplyingCrop) {
+    if (current == null ||
+        cropRect == null ||
+        !_isCropping ||
+        _isApplyingCrop) {
       return;
     }
     if (cropRect.width < 10 || cropRect.height < 10) {
@@ -722,7 +725,7 @@ class WorkspaceController extends ChangeNotifier {
 
   Future<String?> saveToFile({bool chooseLocation = false}) {
     final current = _selectedItem;
-    if (current == null) return Future<String?>.value(null);
+    if (current == null) return Future<String?>.value();
     return _exportCoordinator.saveToFile(
       current,
       chooseLocation: chooseLocation,

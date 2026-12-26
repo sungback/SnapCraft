@@ -20,9 +20,8 @@ Future<CaptureItem> _createDummyCapture(
   final picture = recorder.endRecording();
   final image = await picture.toImage(width, height);
   picture.dispose();
-  final bytes = (await image.toByteData(
-    format: ui.ImageByteFormat.png,
-  ))!.buffer.asUint8List();
+  final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer
+      .asUint8List();
   final file = File('${dir.path}/$id.png');
   await file.writeAsBytes(bytes);
 
@@ -62,7 +61,10 @@ void main() {
       }
 
       expect(controller.history.length, WorkspaceController.maxHistoryItems);
-      expect(controller.selectedItem?.id, 'cap_${WorkspaceController.maxHistoryItems + 2}');
+      expect(
+        controller.selectedItem?.id,
+        'cap_${WorkspaceController.maxHistoryItems + 2}',
+      );
     });
 
     test('주석 추가·이동·삭제·Undo·Redo가 선택 상태와 함께 일관되게 동작한다', () async {

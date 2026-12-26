@@ -75,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<PopupMenuItem>(
+          .widget<PopupMenuItem<Object?>>(
             find.ancestor(
               of: find.text('다른 위치에 저장…'),
               matching: find.byWidgetPredicate(
@@ -88,7 +88,7 @@ void main() {
     );
     expect(
       tester
-          .widget<PopupMenuItem>(
+          .widget<PopupMenuItem<Object?>>(
             find.ancestor(
               of: find.text('저장 폴더 지정 해제'),
               matching: find.byWidgetPredicate(
@@ -129,51 +129,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('blur tool is selectable next to security redaction at minimum width', (
-    tester,
-  ) async {
-    AnnotationTool? selected;
-    await pumpToolbar(
-      tester,
-      hasCapture: true,
-      onSelectTool: (tool) => selected = tool,
-    );
-    expect(find.byIcon(Icons.blur_on_rounded), findsOneWidget);
-    final redactionRect = tester.getRect(find.byIcon(Icons.shield_rounded));
-    final blurRect = tester.getRect(find.byIcon(Icons.blur_on_rounded));
-    expect(blurRect.left, greaterThan(redactionRect.right));
-    await tester.tap(find.byIcon(Icons.blur_on_rounded));
-    await tester.pumpAndSettle();
-    expect(selected, AnnotationTool.blur);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'blur tool is selectable next to security redaction at minimum width',
+    (tester) async {
+      AnnotationTool? selected;
+      await pumpToolbar(
+        tester,
+        hasCapture: true,
+        onSelectTool: (tool) => selected = tool,
+      );
+      expect(find.byIcon(Icons.blur_on_rounded), findsOneWidget);
+      final redactionRect = tester.getRect(find.byIcon(Icons.shield_rounded));
+      final blurRect = tester.getRect(find.byIcon(Icons.blur_on_rounded));
+      expect(blurRect.left, greaterThan(redactionRect.right));
+      await tester.tap(find.byIcon(Icons.blur_on_rounded));
+      await tester.pumpAndSettle();
+      expect(selected, AnnotationTool.blur);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('markup tools show text labels at wide width and action row fits single line at default width', (
-    tester,
-  ) async {
-    AnnotationTool? selected;
-    await pumpToolbar(
-      tester,
-      hasCapture: true,
-      surfaceSize: const Size(1400, 780),
-      onSelectTool: (tool) => selected = tool,
-    );
-    expect(find.text('보안 가림'), findsOneWidget);
-    expect(find.text('블러'), findsOneWidget);
-    await tester.tap(find.text('블러'));
-    await tester.pumpAndSettle();
-    expect(selected, AnnotationTool.blur);
+  testWidgets(
+    'markup tools show text labels at wide width and action row fits single line at default width',
+    (tester) async {
+      AnnotationTool? selected;
+      await pumpToolbar(
+        tester,
+        hasCapture: true,
+        surfaceSize: const Size(1400, 780),
+        onSelectTool: (tool) => selected = tool,
+      );
+      expect(find.text('보안 가림'), findsOneWidget);
+      expect(find.text('블러'), findsOneWidget);
+      await tester.tap(find.text('블러'));
+      await tester.pumpAndSettle();
+      expect(selected, AnnotationTool.blur);
 
-    await pumpToolbar(
-      tester,
-      hasCapture: true,
-      surfaceSize: const Size(1180, 780),
-    );
-    final captureCenterY = tester.getCenter(find.text('영역 캡처')).dy;
-    final saveCenterY = tester.getCenter(find.text('PNG 저장')).dy;
-    expect((captureCenterY - saveCenterY).abs(), lessThanOrEqualTo(4.0));
-    expect(tester.takeException(), isNull);
-  });
+      await pumpToolbar(
+        tester,
+        hasCapture: true,
+        surfaceSize: const Size(1180, 780),
+      );
+      final captureCenterY = tester.getCenter(find.text('영역 캡처')).dy;
+      final saveCenterY = tester.getCenter(find.text('PNG 저장')).dy;
+      expect((captureCenterY - saveCenterY).abs(), lessThanOrEqualTo(4.0));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('busy export disables saving and the menu', (tester) async {
     await pumpToolbar(tester, hasCapture: true, busy: true);
@@ -228,7 +230,6 @@ void main() {
     await pumpToolbar(
       tester,
       directory: '/캡처',
-      autoSaveEnabled: false,
       onToggleAutoSave: () => toggles++,
     );
     await tester.tap(find.byTooltip('PNG 저장 옵션'));
@@ -269,12 +270,7 @@ void main() {
   testWidgets('canUndo=true, canClear=false일 때 실행 취소는 활성화되고 전체 지우기는 비활성화된다', (
     tester,
   ) async {
-    await pumpToolbar(
-      tester,
-      hasCapture: true,
-      canUndo: true,
-      canClear: false,
-    );
+    await pumpToolbar(tester, hasCapture: true, canUndo: true, canClear: false);
 
     final undoButton = tester.widget<IconButton>(
       find.ancestor(

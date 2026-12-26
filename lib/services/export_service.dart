@@ -104,7 +104,6 @@ class ExportService {
           SceneRenderer.paintBeautifiedScene(
             canvas: canvas,
             contentImage: currentImage,
-            padding: padding,
           );
           picture = recorder.endRecording();
           beautifiedImage = await picture.toImage(

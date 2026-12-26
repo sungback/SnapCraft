@@ -113,9 +113,8 @@ class UpdateReleaseParser {
   /// `sha256sum` 형식("<해시>  <파일명>")에서 파일의 해시를 소문자로 반환한다. 없으면 null.
   static String? parseChecksum(String sums, String assetName) {
     for (final line in const LineSplitter().convert(sums)) {
-      final match = RegExp(
-        r'^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$',
-      ).firstMatch(line);
+      final match = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$')
+          .firstMatch(line);
       if (match != null && match.group(2) == assetName) {
         return match.group(1)!.toLowerCase();
       }

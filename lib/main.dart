@@ -161,13 +161,11 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     unawaited(UpdateService.instance.cleanStaleUpdateFiles());
     await StartupService.instance.init();
     if (!mounted) return;
-    await HotkeyService.instance.initialize((mode) {
-      _controller.triggerCapture(mode);
-    });
+    await HotkeyService.instance.initialize(_controller.triggerCapture);
     if (!mounted) return;
     await TrayService.instance.init(
       onShowWindow: _showAppWindow,
-      onTriggerCapture: (mode) => _controller.triggerCapture(mode),
+      onTriggerCapture: _controller.triggerCapture,
       onBeforeQuit: _controller.flushPersistence,
     );
     if (!mounted) return;
@@ -398,7 +396,8 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       builder: (context, _) {
         final current = _controller.selectedItem;
 
-        final isPinnedView = _isPinned && current != null && current.isImageLoaded;
+        final isPinnedView =
+            _isPinned && current != null && current.isImageLoaded;
 
         return CallbackShortcuts(
           bindings: {
@@ -441,30 +440,52 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
             },
             const SingleActivator(LogicalKeyboardKey.equal, meta: true): () =>
                 _canvasKey.currentState?.zoomIn(),
-            const SingleActivator(LogicalKeyboardKey.equal, control: true):
-                () => _canvasKey.currentState?.zoomIn(),
-            const SingleActivator(LogicalKeyboardKey.numpadAdd, meta: true):
-                () => _canvasKey.currentState?.zoomIn(),
-            const SingleActivator(LogicalKeyboardKey.numpadAdd, control: true):
-                () => _canvasKey.currentState?.zoomIn(),
+            const SingleActivator(
+              LogicalKeyboardKey.equal,
+              control: true,
+            ): () =>
+                _canvasKey.currentState?.zoomIn(),
+            const SingleActivator(
+              LogicalKeyboardKey.numpadAdd,
+              meta: true,
+            ): () =>
+                _canvasKey.currentState?.zoomIn(),
+            const SingleActivator(
+              LogicalKeyboardKey.numpadAdd,
+              control: true,
+            ): () =>
+                _canvasKey.currentState?.zoomIn(),
             const SingleActivator(LogicalKeyboardKey.minus, meta: true): () =>
                 _canvasKey.currentState?.zoomOut(),
-            const SingleActivator(LogicalKeyboardKey.minus, control: true):
-                () => _canvasKey.currentState?.zoomOut(),
-            const SingleActivator(LogicalKeyboardKey.numpadSubtract, meta: true):
-                () => _canvasKey.currentState?.zoomOut(),
+            const SingleActivator(
+              LogicalKeyboardKey.minus,
+              control: true,
+            ): () =>
+                _canvasKey.currentState?.zoomOut(),
+            const SingleActivator(
+              LogicalKeyboardKey.numpadSubtract,
+              meta: true,
+            ): () =>
+                _canvasKey.currentState?.zoomOut(),
             const SingleActivator(
               LogicalKeyboardKey.numpadSubtract,
               control: true,
-            ): () => _canvasKey.currentState?.zoomOut(),
+            ): () =>
+                _canvasKey.currentState?.zoomOut(),
             const SingleActivator(LogicalKeyboardKey.digit0, meta: true): () =>
                 _canvasKey.currentState?.resetZoom(),
-            const SingleActivator(LogicalKeyboardKey.digit0, control: true):
-                () => _canvasKey.currentState?.resetZoom(),
+            const SingleActivator(
+              LogicalKeyboardKey.digit0,
+              control: true,
+            ): () =>
+                _canvasKey.currentState?.resetZoom(),
             const SingleActivator(LogicalKeyboardKey.numpad0, meta: true): () =>
                 _canvasKey.currentState?.resetZoom(),
-            const SingleActivator(LogicalKeyboardKey.numpad0, control: true):
-                () => _canvasKey.currentState?.resetZoom(),
+            const SingleActivator(
+              LogicalKeyboardKey.numpad0,
+              control: true,
+            ): () =>
+                _canvasKey.currentState?.resetZoom(),
             const SingleActivator(LogicalKeyboardKey.keyV): () => _ifNotEditing(
               () => _controller.selectTool(AnnotationTool.select),
             ),
@@ -517,154 +538,164 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
                     onUnpin: _togglePinMode,
                   )
                 : Scaffold(
-              body: Column(
-                children: [
-                  TopToolbar(
-                    hasActiveCapture: current != null,
-                    isCapturing: _controller.isCapturing,
-                    selectedTool: _controller.selectedTool,
-                    selectedColor: _controller.selectedColor,
-                    strokeWidth: _controller.strokeWidth,
-                    canUndo: current != null && current.canUndo,
-                    canRedo: current != null && current.canRedo,
-                    canClear: current != null && current.annotations.isNotEmpty,
-                    onTriggerCapture: _controller.triggerCapture,
-                    onSelectTool: _controller.selectTool,
-                    onSelectColor: _controller.selectColor,
-                    onSelectStrokeWidth: _controller.selectStrokeWidth,
-                    onUndo: _controller.undo,
-                    onRedo: _controller.redo,
-                    onClearAnnotations: _controller.clearAnnotations,
-                    onCopyClipboard: _copyToClipboard,
-                    onSaveFile: _saveToFile,
-                    saveDirectory: _controller.saveDirectory,
-                    autoSaveEnabled: _controller.autoSaveEnabled,
-                    isExportBusy: _controller.isExportBusy,
-                    onChooseSaveDirectory: _controller.changeSaveDirectory,
-                    onClearSaveDirectory: () =>
-                        _controller.changeSaveDirectory(clear: true),
-                    onToggleAutoSave: _controller.toggleAutoSave,
-                    onSaveFileAs: () => _saveToFile(chooseLocation: true),
-                    onOpenShortcutSettings: _openShortcutSettings,
-                    onOpenUpdateDialog: _openUpdateDialog,
-                    availableUpdateVersion:
-                        _updateCoordinator.availableUpdateVersion,
-                    isCropping: _controller.isCropping,
-                    onToggleCrop: _controller.toggleCrop,
-                    onExtractText: _extractText,
-                    onCopyForAgent: _copyForAgent,
-                    isPinned: _isPinned,
-                    onTogglePin: _togglePinMode,
-                    onOpenImageFile: _controller.openImageFile,
-                    hasSelectedAnnotation:
-                        _controller.selectedAnnotationId != null,
-                    onDeleteSelectedAnnotation:
-                        _controller.deleteSelectedAnnotation,
-                    captureDelaySeconds: _controller.captureDelaySeconds,
-                    isCountingDown: _controller.isCountingDown,
-                    onCycleCaptureDelay: _controller.cycleCaptureDelay,
-                    agentTemplates: AgentTemplateService.instance.templates,
-                    onManageAgentTemplates: _openAgentTemplateDialog,
-                    exportHalfScale: _controller.exportHalfScale,
-                    beautifyExport: _controller.beautifyExport,
-                    onToggleExportHalfScale: _controller.toggleExportHalfScale,
-                    onToggleBeautifyExport: _controller.toggleBeautifyExport,
-                  ),
-                  Expanded(
-                    child: Row(
+                    body: Column(
                       children: [
-                        if (_isSidebarVisible)
-                          HistorySidebar(
-                            items: _controller.history,
-                            selectedItem: current,
-                            onSelectItem: _controller.selectItem,
-                            onDeleteItem: _controller.deleteCaptureItem,
-                            onToggleCollapse: () =>
-                                setState(() => _isSidebarVisible = false),
-                          )
-                        else
-                          Container(
-                            width: 28,
-                            decoration: const BoxDecoration(
-                              color: AppColors.statusBar,
-                              border: Border(
-                                right: BorderSide(
-                                  color: AppColors.divider,
-                                  width: 1,
-                                ),
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                const SizedBox(height: 10),
-                                Tooltip(
-                                  message: '최근 캡처 목록 펼치기',
-                                  child: InkWell(
-                                    onTap: () => setState(
-                                      () => _isSidebarVisible = true,
-                                    ),
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(4),
-                                      child: Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
-                                        color: Colors.white54,
+                        TopToolbar(
+                          hasActiveCapture: current != null,
+                          isCapturing: _controller.isCapturing,
+                          selectedTool: _controller.selectedTool,
+                          selectedColor: _controller.selectedColor,
+                          strokeWidth: _controller.strokeWidth,
+                          canUndo: current != null && current.canUndo,
+                          canRedo: current != null && current.canRedo,
+                          canClear:
+                              current != null && current.annotations.isNotEmpty,
+                          onTriggerCapture: _controller.triggerCapture,
+                          onSelectTool: _controller.selectTool,
+                          onSelectColor: _controller.selectColor,
+                          onSelectStrokeWidth: _controller.selectStrokeWidth,
+                          onUndo: _controller.undo,
+                          onRedo: _controller.redo,
+                          onClearAnnotations: _controller.clearAnnotations,
+                          onCopyClipboard: _copyToClipboard,
+                          onSaveFile: _saveToFile,
+                          saveDirectory: _controller.saveDirectory,
+                          autoSaveEnabled: _controller.autoSaveEnabled,
+                          isExportBusy: _controller.isExportBusy,
+                          onChooseSaveDirectory:
+                              _controller.changeSaveDirectory,
+                          onClearSaveDirectory: () =>
+                              _controller.changeSaveDirectory(clear: true),
+                          onToggleAutoSave: _controller.toggleAutoSave,
+                          onSaveFileAs: () => _saveToFile(chooseLocation: true),
+                          onOpenShortcutSettings: _openShortcutSettings,
+                          onOpenUpdateDialog: _openUpdateDialog,
+                          availableUpdateVersion:
+                              _updateCoordinator.availableUpdateVersion,
+                          isCropping: _controller.isCropping,
+                          onToggleCrop: _controller.toggleCrop,
+                          onExtractText: _extractText,
+                          onCopyForAgent: _copyForAgent,
+                          isPinned: _isPinned,
+                          onTogglePin: _togglePinMode,
+                          onOpenImageFile: _controller.openImageFile,
+                          hasSelectedAnnotation:
+                              _controller.selectedAnnotationId != null,
+                          onDeleteSelectedAnnotation:
+                              _controller.deleteSelectedAnnotation,
+                          captureDelaySeconds: _controller.captureDelaySeconds,
+                          isCountingDown: _controller.isCountingDown,
+                          onCycleCaptureDelay: _controller.cycleCaptureDelay,
+                          agentTemplates:
+                              AgentTemplateService.instance.templates,
+                          onManageAgentTemplates: _openAgentTemplateDialog,
+                          exportHalfScale: _controller.exportHalfScale,
+                          beautifyExport: _controller.beautifyExport,
+                          onToggleExportHalfScale:
+                              _controller.toggleExportHalfScale,
+                          onToggleBeautifyExport:
+                              _controller.toggleBeautifyExport,
+                        ),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              if (_isSidebarVisible)
+                                HistorySidebar(
+                                  items: _controller.history,
+                                  selectedItem: current,
+                                  onSelectItem: _controller.selectItem,
+                                  onDeleteItem: _controller.deleteCaptureItem,
+                                  onToggleCollapse: () =>
+                                      setState(() => _isSidebarVisible = false),
+                                )
+                              else
+                                Container(
+                                  width: 28,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.statusBar,
+                                    border: Border(
+                                      right: BorderSide(
+                                        color: AppColors.divider,
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        Expanded(
-                          child: Container(
-                            color: AppColors.background,
-                            child: current == null
-                                ? EmptyWorkspaceView(
-                                    onTriggerCapture:
-                                        _controller.triggerCapture,
-                                  )
-                                : !current.isImageLoaded
-                                ? _buildLoadingCanvasPlaceholder(current)
-                                : AnnotationCanvas(
-                                    key: _canvasKey,
-                                    captureItem: current,
-                                    selectedTool: _controller.selectedTool,
-                                    selectedColor: _controller.selectedColor,
-                                    strokeWidth: _controller.strokeWidth,
-                                    onAddAnnotation: _controller.addAnnotation,
-                                    selectedAnnotationId:
-                                        _controller.selectedAnnotationId,
-                                    onSelectAnnotation:
-                                        _controller.selectAnnotation,
-                                    onUpdateAnnotation:
-                                        _controller.updateAnnotation,
-                                    onDeleteAnnotation:
-                                        _controller.deleteSelectedAnnotation,
-                                    isCropping: _controller.isCropping,
-                                    cropRect: _controller.cropRect,
-                                    onCropRectChanged: _controller.setCropRect,
-                                    onApplyCrop: _controller.applyCrop,
-                                    onCancelCrop: _controller.cancelCrop,
+                                  child: Column(
+                                    children: [
+                                      const SizedBox(height: 10),
+                                      Tooltip(
+                                        message: '최근 캡처 목록 펼치기',
+                                        child: InkWell(
+                                          onTap: () => setState(
+                                            () => _isSidebarVisible = true,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(4),
+                                            child: Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 18,
+                                              color: Colors.white54,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                ),
+                              Expanded(
+                                child: Container(
+                                  color: AppColors.background,
+                                  child: current == null
+                                      ? EmptyWorkspaceView(
+                                          onTriggerCapture:
+                                              _controller.triggerCapture,
+                                        )
+                                      : !current.isImageLoaded
+                                      ? _buildLoadingCanvasPlaceholder(current)
+                                      : AnnotationCanvas(
+                                          key: _canvasKey,
+                                          captureItem: current,
+                                          selectedTool:
+                                              _controller.selectedTool,
+                                          selectedColor:
+                                              _controller.selectedColor,
+                                          strokeWidth: _controller.strokeWidth,
+                                          onAddAnnotation:
+                                              _controller.addAnnotation,
+                                          selectedAnnotationId:
+                                              _controller.selectedAnnotationId,
+                                          onSelectAnnotation:
+                                              _controller.selectAnnotation,
+                                          onUpdateAnnotation:
+                                              _controller.updateAnnotation,
+                                          onDeleteAnnotation: _controller
+                                              .deleteSelectedAnnotation,
+                                          isCropping: _controller.isCropping,
+                                          cropRect: _controller.cropRect,
+                                          onCropRectChanged:
+                                              _controller.setCropRect,
+                                          onApplyCrop: _controller.applyCrop,
+                                          onCancelCrop: _controller.cancelCrop,
+                                        ),
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
+                        BottomStatusBar(
+                          statusMessage: _controller.statusMessage,
+                          currentItem: current,
+                          hideWindowDuringCapture:
+                              _controller.hideWindowDuringCapture,
+                          onToggleHideWindow:
+                              _controller.toggleHideWindowDuringCapture,
+                          appVersion: _updateCoordinator.appVersion,
                         ),
                       ],
                     ),
                   ),
-                  BottomStatusBar(
-                    statusMessage: _controller.statusMessage,
-                    currentItem: current,
-                    hideWindowDuringCapture:
-                        _controller.hideWindowDuringCapture,
-                    onToggleHideWindow:
-                        _controller.toggleHideWindowDuringCapture,
-                    appVersion: _updateCoordinator.appVersion,
-                  ),
-                ],
-              ),
-            ),
           ),
         );
       },
@@ -682,10 +713,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
               opacity: 0.35,
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: RawImage(
-                  image: thumb,
-                  fit: BoxFit.contain,
-                ),
+                child: RawImage(image: thumb, fit: BoxFit.contain),
               ),
             ),
           const Column(

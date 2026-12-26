@@ -361,9 +361,8 @@ void main() {
       late Directory autoSaveDir;
       await tester.runAsync(() async {
         temp = await Directory.systemTemp.createTemp('snapcraft autosave ');
-        autoSaveDir = await Directory(
-          '${temp.path}/out',
-        ).create(recursive: true);
+        autoSaveDir = await Directory('${temp.path}/out')
+            .create(recursive: true);
         final recorder = ui.PictureRecorder();
         Canvas(recorder).drawColor(Colors.white, BlendMode.src);
         final picture = recorder.endRecording();

@@ -127,127 +127,130 @@ class _ShortcutSettingsDialogState extends State<ShortcutSettingsDialog> {
         width: 440,
         child: SingleChildScrollView(
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              '앱이 백그라운드에 있을 때도 아래 단축키를 눌러 즉시 캡처할 수 있습니다.',
-              style: TextStyle(fontSize: 12.5, color: Colors.white60),
-            ),
-            const SizedBox(height: 16),
-            _buildShortcutRow(
-              mode: CaptureMode.region,
-              title: '영역 지정 캡처',
-              subtitle: '마우스 드래그로 영역 선택',
-              icon: Icons.crop_free_rounded,
-            ),
-            const SizedBox(height: 10),
-            _buildShortcutRow(
-              mode: CaptureMode.screen,
-              title: '전체 화면 캡처',
-              subtitle: '현재 모니터 전체 화면 즉시 캡처',
-              icon: Icons.fullscreen_rounded,
-            ),
-            const SizedBox(height: 10),
-            _buildShortcutRow(
-              mode: CaptureMode.window,
-              title: '창 선택 캡처',
-              subtitle: '특정 실행 중인 창 선택 캡처',
-              icon: Icons.web_asset_rounded,
-            ),
-            const SizedBox(height: 14),
-            _SettingsToggleCard(
-              icon: Icons.vertical_align_bottom_rounded,
-              title: '창 닫기 시 시스템 트레이로 숨기기',
-              subtitle: '닫기(X) 버튼 클릭 시 앱이 종료되지 않고 메뉴바에 상주합니다.',
-              value: TrayService.instance.closeToTray,
-              onChanged: (val) async {
-                try {
-                  await TrayService.instance.setCloseToTray(val);
-                  if (!mounted) return;
-                  setState(() => _errorMessage = null);
-                } catch (e) {
-                  if (!mounted) return;
-                  setState(() => _errorMessage = '$e');
-                }
-              },
-            ),
-            const SizedBox(height: 10),
-            _SettingsToggleCard(
-              icon: Icons.power_settings_new_rounded,
-              title: 'OS 로그인 시 자동 실행',
-              subtitle: '컴퓨터 시작 시 트레이로 조용히 실행됩니다.',
-              value: StartupService.instance.isEnabled,
-              onChanged: (val) async {
-                try {
-                  await StartupService.instance.setEnabled(val);
-                  if (mounted) {
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '앱이 백그라운드에 있을 때도 아래 단축키를 눌러 즉시 캡처할 수 있습니다.',
+                style: TextStyle(fontSize: 12.5, color: Colors.white60),
+              ),
+              const SizedBox(height: 16),
+              _buildShortcutRow(
+                mode: CaptureMode.region,
+                title: '영역 지정 캡처',
+                subtitle: '마우스 드래그로 영역 선택',
+                icon: Icons.crop_free_rounded,
+              ),
+              const SizedBox(height: 10),
+              _buildShortcutRow(
+                mode: CaptureMode.screen,
+                title: '전체 화면 캡처',
+                subtitle: '현재 모니터 전체 화면 즉시 캡처',
+                icon: Icons.fullscreen_rounded,
+              ),
+              const SizedBox(height: 10),
+              _buildShortcutRow(
+                mode: CaptureMode.window,
+                title: '창 선택 캡처',
+                subtitle: '특정 실행 중인 창 선택 캡처',
+                icon: Icons.web_asset_rounded,
+              ),
+              const SizedBox(height: 14),
+              _SettingsToggleCard(
+                icon: Icons.vertical_align_bottom_rounded,
+                title: '창 닫기 시 시스템 트레이로 숨기기',
+                subtitle: '닫기(X) 버튼 클릭 시 앱이 종료되지 않고 메뉴바에 상주합니다.',
+                value: TrayService.instance.closeToTray,
+                onChanged: (val) async {
+                  try {
+                    await TrayService.instance.setCloseToTray(val);
+                    if (!mounted) return;
                     setState(() => _errorMessage = null);
-                  }
-                } catch (e) {
-                  if (mounted) {
+                  } catch (e) {
+                    if (!mounted) return;
                     setState(() => _errorMessage = '$e');
                   }
-                }
-              },
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _errorMessage!,
-                style: const TextStyle(fontSize: 12.5, color: Colors.redAccent),
+                },
               ),
-            ],
-            if (_recordingMode != null) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF282C3A),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.accent),
+              const SizedBox(height: 10),
+              _SettingsToggleCard(
+                icon: Icons.power_settings_new_rounded,
+                title: 'OS 로그인 시 자동 실행',
+                subtitle: '컴퓨터 시작 시 트레이로 조용히 실행됩니다.',
+                value: StartupService.instance.isEnabled,
+                onChanged: (val) async {
+                  try {
+                    await StartupService.instance.setEnabled(val);
+                    if (mounted) {
+                      setState(() => _errorMessage = null);
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      setState(() => _errorMessage = '$e');
+                    }
+                  }
+                },
+              ),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Colors.redAccent,
+                  ),
                 ),
-                child: Column(
-                  children: [
-                    const Text(
-                      '원하는 새 단축키 조합을 키보드에서 눌러주세요',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w500,
+              ],
+              if (_recordingMode != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF282C3A),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.accent),
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        '원하는 새 단축키 조합을 키보드에서 눌러주세요',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    HotKeyRecorder(
-                      key: ValueKey(_recordingMode),
-                      initalHotKey: _recordedHotKey,
-                      onHotKeyRecorded: (hotKey) {
-                        setState(() {
-                          _recordedHotKey = hotKey;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: _cancelRecording,
-                          child: const Text('취소'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          onPressed: _saveRecordedHotKey,
-                          child: const Text('단축키 적용'),
-                        ),
-                      ],
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      HotKeyRecorder(
+                        key: ValueKey(_recordingMode),
+                        initalHotKey: _recordedHotKey,
+                        onHotKeyRecorded: (hotKey) {
+                          setState(() {
+                            _recordedHotKey = hotKey;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: _cancelRecording,
+                            child: const Text('취소'),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: _saveRecordedHotKey,
+                            child: const Text('단축키 적용'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
-        ),
+          ),
         ),
       ),
       actions: [

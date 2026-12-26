@@ -26,7 +26,7 @@ void main() {
     previousPlatform = PathProviderPlatform.instance;
     PathProviderPlatform.instance = FakePathProvider(tempDir.path);
 
-    final image = await createSolidImage(width: 100, height: 80);
+    final image = await createSolidImage(height: 80);
 
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     final bytes = byteData!.buffer.asUint8List();
@@ -162,7 +162,6 @@ void main() {
               onOpenUpdateDialog: () {},
               onExtractText: () => extractTextCalled = true,
               onCopyForAgent: (tpl) => selectedAgentTemplate = tpl,
-              isPinned: false,
               onTogglePin: () => togglePinCalled = true,
             ),
           ),

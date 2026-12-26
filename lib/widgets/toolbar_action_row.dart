@@ -215,9 +215,7 @@ class ToolbarActionRow extends StatelessWidget {
         color: Colors.white70,
         style: IconButton.styleFrom(
           backgroundColor: AppColors.control,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
     );
@@ -245,9 +243,7 @@ class ToolbarActionRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: BorderSide(
-              color: AppColors.success.withValues(alpha: 0.45),
-            ),
+            side: BorderSide(color: AppColors.success.withValues(alpha: 0.45)),
           ),
         ),
       );
@@ -361,7 +357,11 @@ class ToolbarActionRow extends StatelessWidget {
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.smart_toy_outlined, size: 17, color: AppColors.successLight),
+            Icon(
+              Icons.smart_toy_outlined,
+              size: 17,
+              color: AppColors.successLight,
+            ),
             SizedBox(width: 6),
             Text(
               '에이전트 복사',
@@ -371,7 +371,11 @@ class ToolbarActionRow extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            Icon(Icons.arrow_drop_down_rounded, size: 18, color: Colors.white70),
+            Icon(
+              Icons.arrow_drop_down_rounded,
+              size: 18,
+              color: Colors.white70,
+            ),
           ],
         ),
       ),

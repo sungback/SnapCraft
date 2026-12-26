@@ -119,79 +119,76 @@ void main() {
   });
 
   group('resignMacBundleForTcc', () {
-    test(
-      'signs frameworks individually without --deep or --options runtime before signing app',
-      () async {
-        final temp = await Directory.systemTemp.createTemp('snapcraft_resign_');
-        addTearDown(() => temp.delete(recursive: true));
+    test('signs frameworks individually without --deep or --options runtime before signing app', () async {
+      final temp = await Directory.systemTemp.createTemp('snapcraft_resign_');
+      addTearDown(() => temp.delete(recursive: true));
 
-        final appDir = Directory('${temp.path}/snap_craft.app');
-        final frameworksDir = Directory('${appDir.path}/Contents/Frameworks');
-        final appFramework = Directory(
-          '${frameworksDir.path}${Platform.pathSeparator}App.framework',
-        );
-        final hotkeyFramework = Directory(
-          '${frameworksDir.path}${Platform.pathSeparator}HotKey.framework',
-        );
-        await appFramework.create(recursive: true);
-        await hotkeyFramework.create(recursive: true);
-        final updateDir = await Directory('${temp.path}/update').create();
+      final appDir = Directory('${temp.path}/snap_craft.app');
+      final frameworksDir = Directory('${appDir.path}/Contents/Frameworks');
+      final appFramework = Directory(
+        '${frameworksDir.path}${Platform.pathSeparator}App.framework',
+      );
+      final hotkeyFramework = Directory(
+        '${frameworksDir.path}${Platform.pathSeparator}HotKey.framework',
+      );
+      await appFramework.create(recursive: true);
+      await hotkeyFramework.create(recursive: true);
+      final updateDir = await Directory('${temp.path}/update').create();
 
-        final calls = <(String, List<String>)>[];
-        Future<ProcessResult> fakeRunner(String exe, List<String> args) async {
-          calls.add((exe, args));
-          if (exe == '/usr/bin/security') {
-            return ProcessResult(
-              0,
-              0,
-              '  1) ABCDEF1234 "Apple Development: Tester (TEAM12345)"\n',
-              '',
-            );
-          }
-          return ProcessResult(0, 0, '', '');
+      final calls = <(String, List<String>)>[];
+      Future<ProcessResult> fakeRunner(String exe, List<String> args) async {
+        calls.add((exe, args));
+        if (exe == '/usr/bin/security') {
+          return ProcessResult(
+            0,
+            0,
+            '  1) ABCDEF1234 "Apple Development: Tester (TEAM12345)"\n',
+            '',
+          );
         }
+        return ProcessResult(0, 0, '', '');
+      }
 
-        await MacUpdateInstaller.resignMacBundleForTcc(
-          appDir.path,
-          updateDir,
-          runProcess: fakeRunner,
-        );
+      await MacUpdateInstaller.resignMacBundleForTcc(
+        appDir.path,
+        updateDir,
+        runProcess: fakeRunner,
+      );
 
-        expect(calls, hasLength(5));
-        expect(calls[0].$1, '/usr/bin/security');
+      expect(calls, hasLength(5));
+      expect(calls[0].$1, '/usr/bin/security');
 
-        // Frameworks signed individually first, no --deep or --options runtime
-        expect(calls[1].$1, '/usr/bin/codesign');
-        expect(calls[1].$2, [
-          '--force',
-          '--sign',
-          'Apple Development: Tester (TEAM12345)',
-          appFramework.path,
-        ]);
-        expect(calls[2].$1, '/usr/bin/codesign');
-        expect(calls[2].$2, [
-          '--force',
-          '--sign',
-          'Apple Development: Tester (TEAM12345)',
-          hotkeyFramework.path,
-        ]);
+      // Frameworks signed individually first, no --deep or --options runtime
+      expect(calls[1].$1, '/usr/bin/codesign');
+      expect(calls[1].$2, [
+        '--force',
+        '--sign',
+        'Apple Development: Tester (TEAM12345)',
+        appFramework.path,
+      ]);
+      expect(calls[2].$1, '/usr/bin/codesign');
+      expect(calls[2].$2, [
+        '--force',
+        '--sign',
+        'Apple Development: Tester (TEAM12345)',
+        hotkeyFramework.path,
+      ]);
 
-        // Main app signed afterward without --deep or --options runtime
-        expect(calls[3].$1, '/usr/bin/codesign');
-        expect(calls[3].$2, [
-          '--force',
-          '--entitlements',
-          '${updateDir.path}/Release.entitlements',
-          '--sign',
-          'Apple Development: Tester (TEAM12345)',
-          appDir.path,
-        ]);
+      // Main app signed afterward without --deep or --options runtime
+      expect(calls[3].$1, '/usr/bin/codesign');
+      expect(calls[3].$2, [
+        '--force',
+        '--entitlements',
+        '${updateDir.path}/Release.entitlements',
+        '--sign',
+        'Apple Development: Tester (TEAM12345)',
+        appDir.path,
+      ]);
 
-        // Strict verification last
-        expect(calls[4].$1, '/usr/bin/codesign');
-        expect(calls[4].$2, ['--verify', '--deep', '--strict', appDir.path]);
-      },
-    );
+      // Strict verification last
+      expect(calls[4].$1, '/usr/bin/codesign');
+      expect(calls[4].$2, ['--verify', '--deep', '--strict', appDir.path]);
+    });
 
     test('skips codesign when no signing identity is installed', () async {
       final temp = await Directory.systemTemp.createTemp('snapcraft_nocert_');

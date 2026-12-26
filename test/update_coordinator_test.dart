@@ -67,7 +67,7 @@ void main() {
     });
 
     test('복원 쿨다운(15분) 내에는 재조회를 건너뛰고 쿨다운 경과 후에만 재확인한다', () async {
-      var now = DateTime(2026, 12, 3, 8, 0, 0);
+      var now = DateTime(2026, 12, 3, 8);
       final service = _FakeUpdateService(
         version: '1.0.33',
         release: _release(latest: '1.0.33', hasUpdate: false),

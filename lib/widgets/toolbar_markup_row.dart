@@ -250,9 +250,7 @@ class ToolbarMarkupRow extends StatelessWidget {
                     : AppColors.chip,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: isSelected
-                      ? AppColors.accent
-                      : AppColors.borderSubtle,
+                  color: isSelected ? AppColors.accent : AppColors.borderSubtle,
                 ),
               ),
               child: Row(
@@ -308,9 +306,7 @@ class ToolbarMarkupRow extends StatelessWidget {
                     : AppColors.chip,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: isCropping
-                      ? AppColors.accent
-                      : AppColors.borderSubtle,
+                  color: isCropping ? AppColors.accent : AppColors.borderSubtle,
                   width: isCropping ? 1.5 : 1.0,
                 ),
               ),
@@ -360,10 +356,7 @@ class ToolbarMarkupRow extends StatelessWidget {
       onTap: () => onSelectStrokeWidth(widthValue),
       borderRadius: BorderRadius.circular(6),
       child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 6 : 8,
-          vertical: 5,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected
               ? Colors.white.withValues(alpha: 0.14)

@@ -48,9 +48,7 @@ void main() {
   );
 
   Future<void> expectPixels(ui.Image image, Rect mask) async {
-    final pixels = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!
-        .buffer
-        .asUint8List();
+    final pixels = (await image.toByteData())!.buffer.asUint8List();
     // Compare outside the mask against normal scene rendering, which applies
     // high-quality image filtering even at the original resolution.
     final recorder = ui.PictureRecorder();
@@ -63,9 +61,7 @@ void main() {
     final baseline = await picture.toImage(32, 24);
     late Uint8List original;
     try {
-      original = (await baseline.toByteData(
-        format: ui.ImageByteFormat.rawRgba,
-      ))!.buffer.asUint8List();
+      original = (await baseline.toByteData())!.buffer.asUint8List();
     } finally {
       baseline.dispose();
       picture.dispose();

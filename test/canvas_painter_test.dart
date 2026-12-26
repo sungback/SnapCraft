@@ -10,10 +10,9 @@ import 'package:snap_craft/widgets/canvas_painter.dart';
 
 Future<CaptureItem> _createCapture() async {
   final recorder = ui.PictureRecorder();
-  Canvas(recorder).drawRect(
-    const Rect.fromLTWH(0, 0, 20, 20),
-    Paint()..color = Colors.black,
-  );
+  Canvas(
+    recorder,
+  ).drawRect(const Rect.fromLTWH(0, 0, 20, 20), Paint()..color = Colors.black);
   final picture = recorder.endRecording();
   final image = await picture.toImage(20, 20);
   picture.dispose();
@@ -69,7 +68,10 @@ void main() {
     expect(afterAnnotation.shouldRepaint(base), isTrue);
     expect(buildPainter().shouldRepaint(afterAnnotation), isFalse);
 
-    expect(buildPainter(selectedId: 'a1').shouldRepaint(afterAnnotation), isTrue);
+    expect(
+      buildPainter(selectedId: 'a1').shouldRepaint(afterAnnotation),
+      isTrue,
+    );
     expect(
       buildPainter(origin: const Offset(10, 5)).shouldRepaint(afterAnnotation),
       isTrue,

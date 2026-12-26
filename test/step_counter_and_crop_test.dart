@@ -165,12 +165,12 @@ void main() {
 
   group('자르기 (Crop)', () {
     test('지정된 Rect 영역으로 이미지가 잘라진다', () async {
-      final cropRect = const Rect.fromLTWH(20, 20, 100, 80);
+      const cropRect = Rect.fromLTWH(20, 20, 100, 80);
       final cropped = await ExportService.instance.cropCapture(
         item: item,
         cropRect: cropRect,
       );
-      addTearDown(() => cropped.dispose());
+      addTearDown(cropped.dispose);
 
       expect(cropped.width, 100);
       expect(cropped.height, 80);
@@ -180,12 +180,10 @@ void main() {
     });
 
     test('너무 작은 영역 크롭 시 ArgumentError 발생', () async {
-      final tooSmall = const Rect.fromLTWH(10, 10, 5, 5);
+      const tooSmall = Rect.fromLTWH(10, 10, 5, 5);
       expect(
-        () => ExportService.instance.cropCapture(
-          item: item,
-          cropRect: tooSmall,
-        ),
+        () =>
+            ExportService.instance.cropCapture(item: item, cropRect: tooSmall),
         throwsA(isA<ArgumentError>()),
       );
     });
@@ -223,7 +221,6 @@ void main() {
               onSaveFileAs: () {},
               onOpenShortcutSettings: () {},
               onOpenUpdateDialog: () {},
-              isCropping: false,
               onToggleCrop: () => toggleCropCalled = true,
             ),
           ),

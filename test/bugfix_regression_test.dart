@@ -58,10 +58,7 @@ void main() {
         UpdateService.isAllowedExternalUrl('http://localhost:8080/test'),
         isTrue,
       );
-      expect(
-        UpdateService.isAllowedExternalUrl('file:///etc/passwd'),
-        isFalse,
-      );
+      expect(UpdateService.isAllowedExternalUrl('file:///etc/passwd'), isFalse);
       expect(
         UpdateService.isAllowedExternalUrl('javascript:alert(1)'),
         isFalse,
@@ -116,7 +113,7 @@ void main() {
         await tempDir.delete(recursive: true);
       });
 
-      final item = await _createCaptureItem(width: 100, height: 100);
+      final item = await _createCaptureItem();
       addTearDown(item.dispose);
 
       final cropped = await ExportService.instance.cropCapture(
@@ -146,7 +143,9 @@ void main() {
   });
 
   group('HotkeyService 부분 실패 격리 및 롤백', () {
-    const hotkeyChannel = MethodChannel('dev.leanflutter.plugins/hotkey_manager');
+    const hotkeyChannel = MethodChannel(
+      'dev.leanflutter.plugins/hotkey_manager',
+    );
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -282,9 +281,7 @@ void main() {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
       await tester.sendEventToBinding(pointer.hover(center));
-      await tester.sendEventToBinding(
-        pointer.scroll(const Offset(40, 0)),
-      );
+      await tester.sendEventToBinding(pointer.scroll(const Offset(40, 0)));
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pump();
       expect(find.text('100%'), findsOneWidget);

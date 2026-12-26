@@ -5,8 +5,10 @@ import 'package:path_provider/path_provider.dart';
 
 import 'update_scripts.dart';
 
-typedef MacProcessRunner =
-    Future<ProcessResult> Function(String executable, List<String> arguments);
+typedef MacProcessRunner = Future<ProcessResult> Function(
+  String executable,
+  List<String> arguments,
+);
 
 /// 내려받은 macOS 업데이트(.zip/.dmg)를 검증하고 현재 앱을 교체한다.
 class MacUpdateInstaller {
@@ -40,10 +42,7 @@ class MacUpdateInstaller {
 
     // 압축 해제된 .app 번들 탐색 (심볼릭 링크 제외)
     Directory? newAppBundle;
-    await for (final entity in extractDir.list(
-      recursive: false,
-      followLinks: false,
-    )) {
+    await for (final entity in extractDir.list(followLinks: false)) {
       if (entity is Directory && entity.path.endsWith('.app')) {
         newAppBundle = entity;
         break;
@@ -150,15 +149,13 @@ class MacUpdateInstaller {
       final output = findRes.stdout.toString();
       String? certName;
 
-      final devIdMatch = RegExp(
-        r'"(Developer ID Application:[^"]+)"',
-      ).firstMatch(output);
+      final devIdMatch = RegExp(r'"(Developer ID Application:[^"]+)"')
+          .firstMatch(output);
       if (devIdMatch != null) {
         certName = devIdMatch.group(1);
       } else {
-        final appleDevMatch = RegExp(
-          r'"(Apple Development:[^"]+)"',
-        ).firstMatch(output);
+        final appleDevMatch = RegExp(r'"(Apple Development:[^"]+)"')
+            .firstMatch(output);
         if (appleDevMatch != null) {
           certName = appleDevMatch.group(1);
         }
@@ -185,9 +182,8 @@ class MacUpdateInstaller {
 
       final frameworksDir = Directory('$appBundlePath/Contents/Frameworks');
       if (await frameworksDir.exists()) {
-        final entries =
-            frameworksDir.listSync(followLinks: false)
-              ..sort((a, b) => a.path.compareTo(b.path));
+        final entries = frameworksDir.listSync(followLinks: false)
+          ..sort((a, b) => a.path.compareTo(b.path));
         for (final entity in entries) {
           final fwSignResult = await runProcess('/usr/bin/codesign', [
             '--force',

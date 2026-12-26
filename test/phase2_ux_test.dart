@@ -93,20 +93,23 @@ void main() {
       expect(StartupService.instance.isEnabled, isFalse);
     });
 
-    test('macOS LaunchAgent plist가 실행 경로와 --start-minimized를 이스케이프 포함 생성한다', () {
-      final plist = StartupService.buildMacLaunchAgentPlist(
-        '/Applications/Snap & Craft.app/Contents/MacOS/snap_craft',
-      );
-      expect(plist, contains('<string>com.example.snapCraft</string>'));
-      expect(
-        plist,
-        contains(
-          '<string>/Applications/Snap &amp; Craft.app/Contents/MacOS/snap_craft</string>',
-        ),
-      );
-      expect(plist, contains('<string>--start-minimized</string>'));
-      expect(plist, contains('<true/>'));
-    });
+    test(
+      'macOS LaunchAgent plist가 실행 경로와 --start-minimized를 이스케이프 포함 생성한다',
+      () {
+        final plist = StartupService.buildMacLaunchAgentPlist(
+          '/Applications/Snap & Craft.app/Contents/MacOS/snap_craft',
+        );
+        expect(plist, contains('<string>com.example.snapCraft</string>'));
+        expect(
+          plist,
+          contains(
+            '<string>/Applications/Snap &amp; Craft.app/Contents/MacOS/snap_craft</string>',
+          ),
+        );
+        expect(plist, contains('<string>--start-minimized</string>'));
+        expect(plist, contains('<true/>'));
+      },
+    );
   });
 
   group('CaptureService.createFromBytes', () {

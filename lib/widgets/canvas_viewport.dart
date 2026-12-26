@@ -48,7 +48,10 @@ class CanvasViewportTransform {
     final scaledH = imageHeight * s;
     final maxPanX = math.max(0.0, scaledW * 0.5 + viewportSize.width * 0.25);
     final maxPanY = math.max(0.0, scaledH * 0.5 + viewportSize.height * 0.25);
-    return Offset(pan.dx.clamp(-maxPanX, maxPanX), pan.dy.clamp(-maxPanY, maxPanY));
+    return Offset(
+      pan.dx.clamp(-maxPanX, maxPanX),
+      pan.dy.clamp(-maxPanY, maxPanY),
+    );
   }
 
   Offset toImageCoordinates(Offset localPosition) {

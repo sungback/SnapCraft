@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
@@ -103,7 +102,7 @@ try {
       }
     }
     final scriptFile = File('${updateDir.path}/install_update.ps1');
-    await scriptFile.writeAsString(UpdateScripts.windows, encoding: utf8);
+    await scriptFile.writeAsString(UpdateScripts.windows);
     final logDir = await getApplicationSupportDirectory();
     await logDir.create(recursive: true);
     await startWindowsUpdateProcess(

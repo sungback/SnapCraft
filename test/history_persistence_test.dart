@@ -25,9 +25,8 @@ Future<({ui.Image image, Uint8List bytes})> _makeSolidPng({
   final picture = recorder.endRecording();
   final image = await picture.toImage(width, height);
   picture.dispose();
-  final bytes = (await image.toByteData(
-    format: ui.ImageByteFormat.png,
-  ))!.buffer.asUint8List();
+  final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer
+      .asUint8List();
   return (image: image, bytes: bytes);
 }
 
@@ -66,9 +65,7 @@ void main() {
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('snap_craft_persist_test');
     historyDir = Directory('${tempDir.path}/history');
-    storage = HistoryStorageService(
-      directoryProvider: () async => historyDir,
-    );
+    storage = HistoryStorageService(directoryProvider: () async => historyDir);
   });
 
   tearDown(() async {
@@ -93,7 +90,8 @@ void main() {
           color: const Color(0xFF34C759),
           strokeWidth: 5.0,
           points: const [Offset(12.5, 24.25), Offset(100.0, 200.75)],
-          text: tool == AnnotationTool.text || tool == AnnotationTool.stepCounter
+          text:
+              tool == AnnotationTool.text || tool == AnnotationTool.stepCounter
               ? '테스트 1'
               : null,
         );
@@ -122,10 +120,7 @@ void main() {
         }),
         isNull,
       );
-      expect(
-        AnnotationItem.fromJson({'id': 123, 'tool': 'pen'}),
-        isNull,
-      );
+      expect(AnnotationItem.fromJson({'id': 123, 'tool': 'pen'}), isNull);
       expect(
         AnnotationItem.fromJson({
           'id': 'a2',
@@ -176,12 +171,10 @@ void main() {
       expect(File('${historyDir.path}/thumbs/cap_1.png').existsSync(), isTrue);
 
       // 고아 파일 생성 후 cleanOrphanFiles 동작 확인
-      final orphanImg = await File(
-        '${historyDir.path}/images/orphan_old.png',
-      ).writeAsString('orphan');
-      final orphanThumb = await File(
-        '${historyDir.path}/thumbs/orphan_old.png',
-      ).writeAsString('orphan');
+      final orphanImg = await File('${historyDir.path}/images/orphan_old.png')
+          .writeAsString('orphan');
+      final orphanThumb = await File('${historyDir.path}/thumbs/orphan_old.png')
+          .writeAsString('orphan');
 
       await storage.cleanOrphanFiles({'cap_1', 'cap_2'});
       expect(orphanImg.existsSync(), isFalse);
@@ -212,7 +205,8 @@ void main() {
 
     test('손상된 index.json이 있어도 빈 히스토리를 반환하고 크래시하지 않는다', () async {
       await historyDir.create(recursive: true);
-      await File('${historyDir.path}/index.json').writeAsString('{corrupted json');
+      await File('${historyDir.path}/index.json')
+          .writeAsString('{corrupted json');
 
       final loaded = await storage.loadHistory();
       expect(loaded.items, isEmpty);
@@ -290,7 +284,10 @@ void main() {
       final loadedCount = controller.history
           .where((item) => item.isImageLoaded)
           .length;
-      expect(loadedCount, lessThanOrEqualTo(WorkspaceController.maxDecodedInMemory));
+      expect(
+        loadedCount,
+        lessThanOrEqualTo(WorkspaceController.maxDecodedInMemory),
+      );
 
       final oldest = controller.history.last;
       expect(oldest.id, 'lru_0');
@@ -309,9 +306,7 @@ void main() {
       await controller.flushPersistence();
     });
 
-    testWidgets('HistorySidebar는 풀해상도가 내려간 항목도 썸네일로 정상 렌더링한다', (
-      tester,
-    ) async {
+    testWidgets('HistorySidebar는 풀해상도가 내려간 항목도 썸네일로 정상 렌더링한다', (tester) async {
       final thumbData = (await tester.runAsync(
         () => _makeSolidPng(width: 40, height: 30),
       ))!;
@@ -321,7 +316,7 @@ void main() {
         thumbnailImage: thumbData.image,
         width: 1920,
         height: 1080,
-        capturedAt: DateTime(2026, 12, 16, 12, 0, 0),
+        capturedAt: DateTime(2026, 12, 16, 12),
         mode: CaptureMode.region,
       );
       addTearDown(lazyItem.dispose);
@@ -368,44 +363,47 @@ void main() {
       controller.addCaptureItem(missingItem);
       await controller.flushPersistence();
 
-      final indexRaw = await File('${historyDir.path}/index.json').readAsString();
+      final indexRaw = await File('${historyDir.path}/index.json')
+          .readAsString();
       expect(indexRaw, contains('valid_item'));
       expect(indexRaw, isNot(contains('missing_item')));
     });
 
-    test('시작 직후 addCaptureItem 후 loadPersistedHistory가 병합되고 인덱스가 동기화된다', () async {
-      final seedController = WorkspaceController(historyStorage: storage);
-      final persisted = await _createCapture(tempDir, 'old_persisted');
-      seedController.addCaptureItem(persisted);
-      await seedController.flushPersistence();
-      seedController.dispose();
+    test(
+      '시작 직후 addCaptureItem 후 loadPersistedHistory가 병합되고 인덱스가 동기화된다',
+      () async {
+        final seedController = WorkspaceController(historyStorage: storage);
+        final persisted = await _createCapture(tempDir, 'old_persisted');
+        seedController.addCaptureItem(persisted);
+        await seedController.flushPersistence();
+        seedController.dispose();
 
-      final controller = WorkspaceController(historyStorage: storage);
-      addTearDown(controller.dispose);
+        final controller = WorkspaceController(historyStorage: storage);
+        addTearDown(controller.dispose);
 
-      final fresh = await _createCapture(tempDir, 'new_before_load');
-      controller.addCaptureItem(fresh);
-      await controller.loadPersistedHistory();
-      await controller.flushPersistence();
+        final fresh = await _createCapture(tempDir, 'new_before_load');
+        controller.addCaptureItem(fresh);
+        await controller.loadPersistedHistory();
+        await controller.flushPersistence();
 
-      expect(
-        controller.history.map((e) => e.id).toList(),
-        ['new_before_load', 'old_persisted'],
-      );
-      expect(controller.selectedItem?.id, 'new_before_load');
+        expect(controller.history.map((e) => e.id).toList(), [
+          'new_before_load',
+          'old_persisted',
+        ]);
+        expect(controller.selectedItem?.id, 'new_before_load');
 
-      final indexRaw = await File('${historyDir.path}/index.json').readAsString();
-      expect(indexRaw, contains('new_before_load'));
-      expect(indexRaw, contains('old_persisted'));
-    });
+        final indexRaw = await File('${historyDir.path}/index.json')
+            .readAsString();
+        expect(indexRaw, contains('new_before_load'));
+        expect(indexRaw, contains('old_persisted'));
+      },
+    );
 
     test('보안 가림 적용 시 디스크 이미지/썸네일에 병합 덮어쓰고 index.json에서 제외한다', () async {
       final controller1 = WorkspaceController(historyStorage: storage);
       final item = await _createCapture(
         tempDir,
         'redact_persist',
-        width: 80,
-        height: 60,
         color: Colors.white,
       );
       controller1.addCaptureItem(item);
@@ -430,7 +428,8 @@ void main() {
       await controller1.flushPersistence();
 
       // index.json에는 비민감 주석만 남고 redaction은 제외된다.
-      final indexRaw = await File('${historyDir.path}/index.json').readAsString();
+      final indexRaw = await File('${historyDir.path}/index.json')
+          .readAsString();
       expect(indexRaw, contains('rect_keep'));
       expect(indexRaw, isNot(contains('redact_1')));
       expect(indexRaw, isNot(contains('"redaction"')));
@@ -441,9 +440,7 @@ void main() {
         final codec = await ui.instantiateImageCodec(bytes);
         final image = (await codec.getNextFrame()).image;
         try {
-          final rgba = (await image.toByteData(
-            format: ui.ImageByteFormat.rawRgba,
-          ))!.buffer.asUint8List();
+          final rgba = (await image.toByteData())!.buffer.asUint8List();
           final cx = image.width ~/ 2;
           final cy = image.height ~/ 2;
           final offset = (cy * image.width + cx) * 4;
@@ -456,8 +453,12 @@ void main() {
         }
       }
 
-      await expectBlackCenterPixel('${historyDir.path}/images/redact_persist.png');
-      await expectBlackCenterPixel('${historyDir.path}/thumbs/redact_persist.png');
+      await expectBlackCenterPixel(
+        '${historyDir.path}/images/redact_persist.png',
+      );
+      await expectBlackCenterPixel(
+        '${historyDir.path}/thumbs/redact_persist.png',
+      );
       controller1.dispose();
 
       // 재시작 후에도 가림이 유지된 이미지와 비민감 주석이 복원된다.
@@ -465,10 +466,9 @@ void main() {
       addTearDown(controller2.dispose);
       await controller2.loadPersistedHistory();
       expect(controller2.selectedItem?.id, 'redact_persist');
-      expect(
-        controller2.selectedItem?.annotations.map((a) => a.id).toList(),
-        ['rect_keep'],
-      );
+      expect(controller2.selectedItem?.annotations.map((a) => a.id).toList(), [
+        'rect_keep',
+      ]);
     });
 
     test('블러 적용 시 디스크에 병합·인덱스 제외되고 같은 세션 undo 시 원본이 복원된다', () async {
@@ -522,7 +522,8 @@ void main() {
 
       final blurredOnDisk = await File(imagePath).readAsBytes();
       expect(blurredOnDisk, isNot(equals(originalOnDisk)));
-      final indexRaw = await File('${historyDir.path}/index.json').readAsString();
+      final indexRaw = await File('${historyDir.path}/index.json')
+          .readAsString();
       expect(indexRaw, isNot(contains('blur_1')));
       expect(indexRaw, isNot(contains('"blur"')));
 
@@ -533,48 +534,56 @@ void main() {
       expect(restoredOnDisk, equals(originalOnDisk));
     });
 
-    test('persistItemAssets 직후 deleteItemAssets 호출 시 디스크에 파일이 남지 않는다', () async {
-      final item = await _createCapture(tempDir, 'race_delete_service');
-      addTearDown(item.dispose);
+    test(
+      'persistItemAssets 직후 deleteItemAssets 호출 시 디스크에 파일이 남지 않는다',
+      () async {
+        final item = await _createCapture(tempDir, 'race_delete_service');
+        addTearDown(item.dispose);
 
-      // 두 작업을 대기 없이 연속 호출해 항목별 체인 직렬화를 검증한다.
-      final persistFuture = storage.persistItemAssets(item);
-      final deleteFuture = storage.deleteItemAssets(item.id);
-      await Future.wait([persistFuture, deleteFuture]);
-      await storage.flush();
+        // 두 작업을 대기 없이 연속 호출해 항목별 체인 직렬화를 검증한다.
+        final persistFuture = storage.persistItemAssets(item);
+        final deleteFuture = storage.deleteItemAssets(item.id);
+        await Future.wait([persistFuture, deleteFuture]);
+        await storage.flush();
 
-      expect(
-        await File('${historyDir.path}/images/race_delete_service.png').exists(),
-        isFalse,
-      );
-      expect(
-        await File('${historyDir.path}/thumbs/race_delete_service.png').exists(),
-        isFalse,
-      );
-    });
+        expect(
+          await File('${historyDir.path}/images/race_delete_service.png')
+              .exists(),
+          isFalse,
+        );
+        expect(
+          await File('${historyDir.path}/thumbs/race_delete_service.png')
+              .exists(),
+          isFalse,
+        );
+      },
+    );
 
-    test('addCaptureItem 직후 deleteCaptureItem 호출 시 에셋과 인덱스에 잔존하지 않는다', () async {
-      final controller = WorkspaceController(historyStorage: storage);
-      addTearDown(controller.dispose);
+    test(
+      'addCaptureItem 직후 deleteCaptureItem 호출 시 에셋과 인덱스에 잔존하지 않는다',
+      () async {
+        final controller = WorkspaceController(historyStorage: storage);
+        addTearDown(controller.dispose);
 
-      final item = await _createCapture(tempDir, 'race_delete_ctrl');
-      controller.addCaptureItem(item);
-      controller.deleteCaptureItem(item);
-      await controller.flushPersistence();
+        final item = await _createCapture(tempDir, 'race_delete_ctrl');
+        controller.addCaptureItem(item);
+        controller.deleteCaptureItem(item);
+        await controller.flushPersistence();
 
-      expect(
-        await File('${historyDir.path}/images/race_delete_ctrl.png').exists(),
-        isFalse,
-      );
-      expect(
-        await File('${historyDir.path}/thumbs/race_delete_ctrl.png').exists(),
-        isFalse,
-      );
-      final indexFile = File('${historyDir.path}/index.json');
-      if (await indexFile.exists()) {
-        final raw = await indexFile.readAsString();
-        expect(raw, isNot(contains('race_delete_ctrl')));
-      }
-    });
+        expect(
+          await File('${historyDir.path}/images/race_delete_ctrl.png').exists(),
+          isFalse,
+        );
+        expect(
+          await File('${historyDir.path}/thumbs/race_delete_ctrl.png').exists(),
+          isFalse,
+        );
+        final indexFile = File('${historyDir.path}/index.json');
+        if (await indexFile.exists()) {
+          final raw = await indexFile.readAsString();
+          expect(raw, isNot(contains('race_delete_ctrl')));
+        }
+      },
+    );
   });
 }

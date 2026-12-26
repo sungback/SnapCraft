@@ -17,7 +17,8 @@ class UpdateCoordinator extends ChangeNotifier {
     this.onNewReleaseAvailable,
   }) : _updateService = updateService ?? UpdateService.instance,
        _isTestEnvironment =
-           isTestEnvironment ?? Platform.environment.containsKey('FLUTTER_TEST'),
+           isTestEnvironment ??
+           Platform.environment.containsKey('FLUTTER_TEST'),
        _now = nowProvider ?? DateTime.now;
 
   final UpdateService _updateService;
@@ -35,8 +36,7 @@ class UpdateCoordinator extends ChangeNotifier {
 
   String get appVersion => _appVersion;
   ReleaseInfo? get latestReleaseInfo => _latestReleaseInfo;
-  String? get availableUpdateVersion =>
-      (_latestReleaseInfo?.hasUpdate ?? false)
+  String? get availableUpdateVersion => (_latestReleaseInfo?.hasUpdate ?? false)
       ? _latestReleaseInfo?.latestVersion
       : null;
 

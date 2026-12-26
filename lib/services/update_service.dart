@@ -18,8 +18,7 @@ class UpdateService {
   static const String githubOwner = 'sungback';
   static const String githubRepo = 'SnapCraft';
   static const String defaultVersion = '1.0.0';
-  static const String checksumAssetName =
-      UpdateReleaseParser.checksumAssetName;
+  static const String checksumAssetName = UpdateReleaseParser.checksumAssetName;
 
   bool _isInstalling = false;
   String? _cachedCurrentVersion;

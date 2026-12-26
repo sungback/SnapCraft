@@ -20,10 +20,7 @@ class _AgentTemplateDialog extends StatefulWidget {
   final AgentTemplateService service;
   final VoidCallback onUpdated;
 
-  const _AgentTemplateDialog({
-    required this.service,
-    required this.onUpdated,
-  });
+  const _AgentTemplateDialog({required this.service, required this.onUpdated});
 
   @override
   State<_AgentTemplateDialog> createState() => _AgentTemplateDialogState();
@@ -67,7 +64,11 @@ class _AgentTemplateDialogState extends State<_AgentTemplateDialog> {
       backgroundColor: AppColors.dialogSurface,
       title: const Row(
         children: [
-          Icon(Icons.smart_toy_outlined, size: 22, color: AppColors.successLight),
+          Icon(
+            Icons.smart_toy_outlined,
+            size: 22,
+            color: AppColors.successLight,
+          ),
           SizedBox(width: 10),
           Text(
             '에이전트 프롬프트 템플릿 관리',
@@ -144,7 +145,10 @@ class _AgentTemplateDialogState extends State<_AgentTemplateDialog> {
                           onPressed: templates.length <= 1
                               ? null
                               : () => _deleteTemplate(tpl),
-                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 17,
+                          ),
                           color: templates.length <= 1
                               ? Colors.white24
                               : Colors.redAccent,
@@ -159,12 +163,9 @@ class _AgentTemplateDialogState extends State<_AgentTemplateDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _resetDefaults,
-          child: const Text('기본값 복원'),
-        ),
+        TextButton(onPressed: _resetDefaults, child: const Text('기본값 복원')),
         TextButton.icon(
-          onPressed: () => _openEditor(),
+          onPressed: _openEditor,
           icon: const Icon(Icons.add_rounded, size: 18),
           label: const Text('새 템플릿'),
         ),

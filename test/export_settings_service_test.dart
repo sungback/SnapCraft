@@ -86,31 +86,34 @@ void main() {
     expect(settings.directory, '/기존 폴더');
   });
 
-  test('autoSave persists with directory and resets when directory is cleared', () async {
-    final settings = ExportSettingsService();
-    await settings.load();
-    expect(settings.autoSave, isFalse);
+  test(
+    'autoSave persists with directory and resets when directory is cleared',
+    () async {
+      final settings = ExportSettingsService();
+      await settings.load();
+      expect(settings.autoSave, isFalse);
 
-    await expectLater(settings.setAutoSave(true), throwsStateError);
-    expect(settings.autoSave, isFalse);
+      await expectLater(settings.setAutoSave(true), throwsStateError);
+      expect(settings.autoSave, isFalse);
 
-    await settings.setDirectory('/캡처');
-    await settings.setAutoSave(true);
-    expect(settings.autoSave, isTrue);
+      await settings.setDirectory('/캡처');
+      await settings.setAutoSave(true);
+      expect(settings.autoSave, isTrue);
 
-    final restored = ExportSettingsService();
-    await restored.load();
-    expect(restored.autoSave, isTrue);
+      final restored = ExportSettingsService();
+      await restored.load();
+      expect(restored.autoSave, isTrue);
 
-    await restored.setDirectory(null);
-    expect(restored.autoSave, isFalse);
-    final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getBool('png_auto_save_on_capture'), isFalse);
+      await restored.setDirectory(null);
+      expect(restored.autoSave, isFalse);
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getBool('png_auto_save_on_capture'), isFalse);
 
-    final afterClear = ExportSettingsService();
-    await afterClear.load();
-    expect(afterClear.autoSave, isFalse);
-  });
+      final afterClear = ExportSettingsService();
+      await afterClear.load();
+      expect(afterClear.autoSave, isFalse);
+    },
+  );
 
   test('autoSave stays disabled on load if directory is unset and failed save preserves state', () async {
     SharedPreferences.setMockInitialValues({'png_auto_save_on_capture': true});
@@ -128,21 +131,24 @@ void main() {
     expect(failing.autoSave, isTrue);
   });
 
-  test('hideWindowDuringCapture defaults to true and persists across load', () async {
-    final settings = ExportSettingsService();
-    await settings.load();
-    expect(settings.hideWindowDuringCapture, isTrue);
+  test(
+    'hideWindowDuringCapture defaults to true and persists across load',
+    () async {
+      final settings = ExportSettingsService();
+      await settings.load();
+      expect(settings.hideWindowDuringCapture, isTrue);
 
-    await settings.setHideWindowDuringCapture(false);
-    expect(settings.hideWindowDuringCapture, isFalse);
+      await settings.setHideWindowDuringCapture(false);
+      expect(settings.hideWindowDuringCapture, isFalse);
 
-    final restored = ExportSettingsService();
-    await restored.load();
-    expect(restored.hideWindowDuringCapture, isFalse);
+      final restored = ExportSettingsService();
+      await restored.load();
+      expect(restored.hideWindowDuringCapture, isFalse);
 
-    await restored.setHideWindowDuringCapture(true);
-    final restoredAgain = ExportSettingsService();
-    await restoredAgain.load();
-    expect(restoredAgain.hideWindowDuringCapture, isTrue);
-  });
+      await restored.setHideWindowDuringCapture(true);
+      final restoredAgain = ExportSettingsService();
+      await restoredAgain.load();
+      expect(restoredAgain.hideWindowDuringCapture, isTrue);
+    },
+  );
 }

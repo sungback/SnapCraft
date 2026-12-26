@@ -170,16 +170,16 @@ class TrayService {
   Future<void> handleMenuAction(String key) async {
     switch (key) {
       case 'capture_screen':
-        _onTriggerCapture?.call(CaptureMode.screen);
+        await _onTriggerCapture?.call(CaptureMode.screen);
         break;
       case 'capture_region':
-        _onTriggerCapture?.call(CaptureMode.region);
+        await _onTriggerCapture?.call(CaptureMode.region);
         break;
       case 'capture_window':
-        _onTriggerCapture?.call(CaptureMode.window);
+        await _onTriggerCapture?.call(CaptureMode.window);
         break;
       case 'show_window':
-        _onShowWindow?.call();
+        await _onShowWindow?.call();
         break;
       case 'quit':
         try {

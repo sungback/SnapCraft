@@ -13,9 +13,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  tearDown(() {
-    TrayService.instance.dispose();
-  });
+  tearDown(TrayService.instance.dispose);
 
   group('TrayService', () {
     test('기본 설정으로 closeToTray는 true이다', () async {
@@ -56,16 +54,16 @@ void main() {
         },
       );
 
-      service.handleMenuAction('capture_screen');
+      await service.handleMenuAction('capture_screen');
       expect(capturedMode, equals(CaptureMode.screen));
 
-      service.handleMenuAction('capture_region');
+      await service.handleMenuAction('capture_region');
       expect(capturedMode, equals(CaptureMode.region));
 
-      service.handleMenuAction('capture_window');
+      await service.handleMenuAction('capture_window');
       expect(capturedMode, equals(CaptureMode.window));
 
-      service.handleMenuAction('show_window');
+      await service.handleMenuAction('show_window');
       expect(showWindowCalled, isTrue);
     });
 
@@ -85,7 +83,9 @@ void main() {
     });
 
     test('트레이 메뉴 라벨이 HotkeyService의 실제 단축키를 반영한다', () async {
-      const hotkeyChannel = MethodChannel('dev.leanflutter.plugins/hotkey_manager');
+      const hotkeyChannel = MethodChannel(
+        'dev.leanflutter.plugins/hotkey_manager',
+      );
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(hotkeyChannel, (call) async => null);
       addTearDown(() {
@@ -115,7 +115,6 @@ void main() {
         HotKey(
           key: PhysicalKeyboardKey.keyR,
           modifiers: [HotKeyModifier.control, HotKeyModifier.shift],
-          scope: HotKeyScope.system,
         ),
       );
       final updatedLabels = service.buildMenuLabels();

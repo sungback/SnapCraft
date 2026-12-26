@@ -17,10 +17,7 @@ class HistoryStore {
   static const int maxHistoryBytes = 256 * 1024 * 1024;
   static const int maxDecodedInMemory = 3;
 
-  HistoryStore({
-    required this._exportService,
-    this._historyStorage,
-  });
+  HistoryStore({required this._exportService, this._historyStorage});
 
   final ExportService _exportService;
   final HistoryStorageService? _historyStorage;
@@ -180,7 +177,9 @@ class HistoryStore {
         !_history.any((e) => e.id == item.id);
 
     _trackPersistenceTask(() async {
-      final Uint8List? bytes = prepareBytes != null ? await prepareBytes() : null;
+      final Uint8List? bytes = prepareBytes != null
+          ? await prepareBytes()
+          : null;
       if (isStale()) return;
       await storage.persistItemAssets(
         item,
@@ -294,7 +293,7 @@ class HistoryStore {
         }
         return false;
       } finally {
-        _loadingImages.remove(item.id);
+        unawaited(_loadingImages.remove(item.id));
       }
     }();
     _loadingImages[item.id] = loadTask;

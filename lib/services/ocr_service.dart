@@ -6,12 +6,11 @@ import 'package:flutter/services.dart';
 import '../models/capture_item.dart';
 import 'export_service.dart';
 
-typedef ProcessRunner =
-    Future<ProcessResult> Function(
-      String executable,
-      List<String> arguments, {
-      Map<String, String>? environment,
-    });
+typedef ProcessRunner = Future<ProcessResult> Function(
+  String executable,
+  List<String> arguments, {
+  Map<String, String>? environment,
+});
 
 class OcrService {
   OcrService._();
@@ -106,10 +105,7 @@ try {
     } on PlatformException catch (e) {
       throw StateError('텍스트 추출 실패: ${e.message ?? e.code}');
     } on MissingPluginException {
-      return extractWindowsTextWithRunner(
-        filePath,
-        runProcess ?? Process.run,
-      );
+      return extractWindowsTextWithRunner(filePath, runProcess ?? Process.run);
     }
   }
 
@@ -121,21 +117,22 @@ try {
   }) async {
     final normalizedPath = normalizeWindowsPath(filePath);
     final script = buildWindowsOcrScript();
-    final result = await runProcess(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-Command',
-        script,
-      ],
-      environment: {_windowsImagePathEnv: normalizedPath},
-    ).timeout(
-      timeout,
-      onTimeout: () => throw StateError('Windows OCR 실행 시간이 초과되었습니다.'),
-    );
+    final result =
+        await runProcess(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-ExecutionPolicy',
+            'Bypass',
+            '-Command',
+            script,
+          ],
+          environment: {_windowsImagePathEnv: normalizedPath},
+        ).timeout(
+          timeout,
+          onTimeout: () => throw StateError('Windows OCR 실행 시간이 초과되었습니다.'),
+        );
     if (result.exitCode != 0) {
       final err = (result.stderr ?? '').toString().trim();
       throw StateError(

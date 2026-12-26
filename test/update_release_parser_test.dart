@@ -9,7 +9,8 @@ void main() {
           'tag_name': 'v1.0.34',
           'name': 'SnapCraft v1.0.34',
           'body': '릴리즈 노트',
-          'html_url': 'https://github.com/sungback/SnapCraft/releases/tag/v1.0.34',
+          'html_url':
+              'https://github.com/sungback/SnapCraft/releases/tag/v1.0.34',
           'assets': [
             {
               'name': 'SnapCraft-macOS.dmg',
@@ -106,8 +107,14 @@ void main() {
     });
 
     test('isNewerVersion은 프리릴리즈에서 정식 버전 및 상위 프리릴리즈로의 업데이트를 감지한다', () {
-      expect(UpdateReleaseParser.isNewerVersion('1.2.0-beta.1', '1.2.0'), isTrue);
-      expect(UpdateReleaseParser.isNewerVersion('1.2.0', '1.2.0-rc.1'), isFalse);
+      expect(
+        UpdateReleaseParser.isNewerVersion('1.2.0-beta.1', '1.2.0'),
+        isTrue,
+      );
+      expect(
+        UpdateReleaseParser.isNewerVersion('1.2.0', '1.2.0-rc.1'),
+        isFalse,
+      );
       expect(
         UpdateReleaseParser.isNewerVersion('1.2.0-alpha.1', '1.2.0-beta.1'),
         isTrue,

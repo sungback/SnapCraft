@@ -26,7 +26,7 @@ class HistorySidebar extends StatelessWidget {
       width: 240,
       decoration: const BoxDecoration(
         color: AppColors.statusBar,
-        border: Border(right: BorderSide(color: AppColors.divider, width: 1)),
+        border: Border(right: BorderSide(color: AppColors.divider)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -120,118 +120,118 @@ class HistorySidebar extends StatelessWidget {
 
                       return RepaintBoundary(
                         child: InkWell(
-                        onTap: () => onSelectItem(item),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFF29324A)
-                                : AppColors.panel,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
+                          onTap: () => onSelectItem(item),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
                               color: isSelected
-                                  ? AppColors.accent
-                                  : const Color(0xFF2E3240),
-                              width: isSelected ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Container(
-                                  height: 105,
-                                  color: Colors.black38,
-                                  child: item.thumbnailImage != null
-                                      ? RawImage(
-                                          image: item.thumbnailImage,
-                                          fit: BoxFit.contain,
-                                          filterQuality: FilterQuality.low,
-                                        )
-                                      : const Center(
-                                          child: Icon(
-                                            Icons.image_outlined,
-                                            size: 28,
-                                            color: Colors.white24,
-                                          ),
-                                        ),
-                                ),
+                                  ? const Color(0xFF29324A)
+                                  : AppColors.panel,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.accent
+                                    : const Color(0xFF2E3240),
+                                width: isSelected ? 1.5 : 1,
                               ),
-                              const SizedBox(height: 7),
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    height: 105,
+                                    color: Colors.black38,
+                                    child: item.thumbnailImage != null
+                                        ? RawImage(
+                                            image: item.thumbnailImage,
+                                            fit: BoxFit.contain,
+                                            filterQuality: FilterQuality.low,
+                                          )
+                                        : const Center(
+                                            child: Icon(
+                                              Icons.image_outlined,
+                                              size: 28,
+                                              color: Colors.white24,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                                const SizedBox(height: 7),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white10,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        item.modeLabel,
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: Colors.white70,
+                                        ),
+                                      ),
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white10,
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        item.resolutionLabel,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.white54,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    InkWell(
+                                      onTap: () => onDeleteItem(item),
                                       borderRadius: BorderRadius.circular(4),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(2),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          size: 15,
+                                          color: Colors.white38,
+                                        ),
+                                      ),
                                     ),
-                                    child: Text(
-                                      item.modeLabel,
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    Text(
+                                      timeStr,
                                       style: const TextStyle(
                                         fontSize: 10.5,
-                                        color: Colors.white70,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      item.resolutionLabel,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.white54,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  InkWell(
-                                    onTap: () => onDeleteItem(item),
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(2),
-                                      child: Icon(
-                                        Icons.close_rounded,
-                                        size: 15,
                                         color: Colors.white38,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Row(
-                                children: [
-                                  Text(
-                                    timeStr,
-                                    style: const TextStyle(
-                                      fontSize: 10.5,
-                                      color: Colors.white38,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  if (item.annotations.isNotEmpty)
-                                    Text(
-                                      '마크업 ${item.annotations.length}개',
-                                      style: const TextStyle(
-                                        fontSize: 10.5,
-                                        color: AppColors.accent,
-                                        fontWeight: FontWeight.w500,
+                                    const Spacer(),
+                                    if (item.annotations.isNotEmpty)
+                                      Text(
+                                        '마크업 ${item.annotations.length}개',
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: AppColors.accent,
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
-                                    ),
-                                ],
-                              ),
-                            ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
                   ),
           ),
         ],

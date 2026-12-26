@@ -30,7 +30,8 @@ class ExportSettingsService {
   Future<void> load() async {
     final preferences = await _getPreferences();
     _directory = _normalize(preferences.getString(_directoryKey));
-    _autoSave = _directory != null && (preferences.getBool(_autoSaveKey) ?? false);
+    _autoSave =
+        _directory != null && (preferences.getBool(_autoSaveKey) ?? false);
     _hideWindowDuringCapture =
         preferences.getBool(_hideWindowDuringCaptureKey) ?? true;
     _exportHalfScale = preferences.getBool(_exportHalfScaleKey) ?? false;
@@ -70,7 +71,10 @@ class ExportSettingsService {
   /// 캡처 시 앱 창 자동 숨김 옵션을 저장합니다.
   Future<void> setHideWindowDuringCapture(bool enabled) async {
     final preferences = await _getPreferences();
-    final saved = await preferences.setBool(_hideWindowDuringCaptureKey, enabled);
+    final saved = await preferences.setBool(
+      _hideWindowDuringCaptureKey,
+      enabled,
+    );
     if (!saved) {
       throw StateError('창 숨김 설정을 저장하지 못했습니다.');
     }
