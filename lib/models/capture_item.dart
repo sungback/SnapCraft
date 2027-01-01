@@ -79,11 +79,14 @@ class CaptureItem {
   }
 
   /// LRU 축출 시 풀해상도 `ui.Image`와 메모리 바이트만 분리합니다.
+  /// [preserveOriginalBytes]가 true이면(민감 주석 항목 등) 세션 내 Undo 원본 복원을 위해 `_originalBytes`를 유지합니다.
   /// 썸네일과 동일한 인스턴스가 아닌 경우에만 반환하여 호출자가 안전하게 post-frame 해제할 수 있게 합니다.
-  ui.Image? detachFullImage() {
+  ui.Image? detachFullImage({bool preserveOriginalBytes = false}) {
     final full = _decodedImage;
     _decodedImage = null;
-    _originalBytes = null;
+    if (!preserveOriginalBytes) {
+      _originalBytes = null;
+    }
     if (full == null || identical(full, _thumbnailImage)) {
       return null;
     }

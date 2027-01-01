@@ -9,9 +9,10 @@ import 'package:path_provider/path_provider.dart';
 class CaptureFiles {
   static const String capturesDirName = 'snap_craft_captures';
   static const String clipboardDirName = 'snap_craft_clipboard';
+  static const String ocrDirName = 'snap_craft_ocr';
 
   static final RegExp _staleFilePattern = RegExp(
-    r'^(snap(_(import|paste|crop))?|clipboard|agent)_\d+\.png$',
+    r'^(snap(_(import|paste|crop|ocr))?|clipboard|agent)_\d+\.png$',
   );
 
   static Future<Directory> ensureCapturesDir() async {
@@ -26,6 +27,15 @@ class CaptureFiles {
   static Future<Directory> ensureClipboardDir() async {
     final temp = await getTemporaryDirectory();
     final dir = Directory('${temp.path}/$clipboardDirName');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  static Future<Directory> ensureOcrDir() async {
+    final temp = await getTemporaryDirectory();
+    final dir = Directory('${temp.path}/$ocrDirName');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -60,7 +70,7 @@ class CaptureFiles {
     final clipboardUri = clipboardPath == null
         ? null
         : File(clipboardPath).absolute.uri.normalizePath();
-    for (final name in [capturesDirName, clipboardDirName]) {
+    for (final name in [capturesDirName, clipboardDirName, ocrDirName]) {
       final dir = Directory('${temp.path}/$name');
       if (!await dir.exists()) continue;
       await for (final entry in dir.list(followLinks: false)) {

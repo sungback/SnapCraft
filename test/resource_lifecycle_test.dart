@@ -235,6 +235,7 @@ void main() {
           .create();
       final clipboardDir = await Directory('${temp.path}/snap_craft_clipboard')
           .create();
+      final ocrDir = await Directory('${temp.path}/snap_craft_ocr').create();
       final old = DateTime.now().subtract(const Duration(days: 8));
       final staleFiles = [
         await File('${capturesDir.path}/snap_1.png').writeAsString('s'),
@@ -242,7 +243,10 @@ void main() {
         await File('${capturesDir.path}/snap_paste_3.png').writeAsString('p'),
         await File('${capturesDir.path}/snap_crop_4.png').writeAsString('c'),
         await File('${clipboardDir.path}/agent_5.png').writeAsString('a'),
+        await File('${ocrDir.path}/snap_ocr_6.png').writeAsString('o'),
       ];
+      final recentOcr = await File('${ocrDir.path}/snap_ocr_7.png')
+          .writeAsString('recent');
       for (final file in staleFiles) {
         await file.setLastModified(old);
       }
@@ -251,6 +255,7 @@ void main() {
       for (final file in staleFiles) {
         expect(await file.exists(), isFalse);
       }
+      expect(await recentOcr.exists(), isTrue);
     },
   );
 

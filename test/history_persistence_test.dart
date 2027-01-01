@@ -625,5 +625,87 @@ void main() {
         }
       },
     );
+
+    test('민감 주석 항목이 4개 이상이어도 LRU 한도를 유지하고 재로딩 후 Undo 시 원본이 복원된다', () async {
+      final controller = WorkspaceController(historyStorage: storage);
+      addTearDown(controller.dispose);
+
+      Uint8List? oldestOriginalBytes;
+      for (var i = 0; i < 5; i++) {
+        final item = await _createCapture(tempDir, 'sensitive_lru_$i');
+        if (i == 0) {
+          oldestOriginalBytes = Uint8List.fromList(item.originalBytes);
+        }
+        controller.addCaptureItem(item);
+        controller.addAnnotation(
+          AnnotationItem(
+            id: 'redact_$i',
+            tool: AnnotationTool.redaction,
+            color: Colors.black,
+            strokeWidth: 3.0,
+            points: const [Offset(10, 10), Offset(50, 40)],
+          ),
+        );
+      }
+      await controller.flushPersistence();
+
+      final loadedCount = controller.history
+          .where((item) => item.isImageLoaded)
+          .length;
+      expect(
+        loadedCount,
+        lessThanOrEqualTo(WorkspaceController.maxDecodedInMemory),
+      );
+
+      final oldest = controller.history.last;
+      expect(oldest.id, 'sensitive_lru_0');
+      expect(oldest.isImageLoaded, isFalse);
+      expect(oldest.hasOriginalBytesInMemory, isTrue);
+
+      final imagePath = '${historyDir.path}/images/sensitive_lru_0.png';
+      final redactedOnDisk = await File(imagePath).readAsBytes();
+      expect(redactedOnDisk, isNot(equals(oldestOriginalBytes)));
+
+      controller.selectItem(oldest);
+      final reloaded = await controller.ensureItemImageLoaded(oldest);
+      expect(reloaded, isTrue);
+      expect(oldest.isImageLoaded, isTrue);
+
+      controller.undo();
+      await controller.flushPersistence();
+
+      final restoredOnDisk = await File(imagePath).readAsBytes();
+      expect(restoredOnDisk, equals(oldestOriginalBytes));
+    });
+
+    test('영속화 전(persistedPath 없음) LRU 축출 시 메모리 원본 바이트를 유지해 재로딩한다', () async {
+      final controller = WorkspaceController();
+      addTearDown(controller.dispose);
+
+      for (var i = 0; i < 5; i++) {
+        final item = await _createCapture(tempDir, 'unpersisted_lru_$i');
+        controller.addCaptureItem(item);
+      }
+
+      final loadedCount = controller.history
+          .where((item) => item.isImageLoaded)
+          .length;
+      expect(
+        loadedCount,
+        lessThanOrEqualTo(WorkspaceController.maxDecodedInMemory),
+      );
+
+      final oldest = controller.history.last;
+      expect(oldest.persistedPath, isNull);
+      expect(oldest.isImageLoaded, isFalse);
+      expect(oldest.hasOriginalBytesInMemory, isTrue);
+
+      // 원본 임시 파일이 없더라도 메모리에 보존된 바이트로 재로딩할 수 있어야 한다.
+      await File(oldest.filePath).delete();
+      controller.selectItem(oldest);
+      final reloaded = await controller.ensureItemImageLoaded(oldest);
+      expect(reloaded, isTrue);
+      expect(oldest.isImageLoaded, isTrue);
+    });
   });
 }

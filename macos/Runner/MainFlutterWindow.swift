@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import ImageIO
 import Vision
 
 class MainFlutterWindow: NSWindow {
@@ -71,19 +72,24 @@ class MainFlutterWindow: NSWindow {
         }
 
         let url = URL(fileURLWithPath: path)
-        guard let image = NSImage(contentsOf: url),
-              let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-          result(FlutterError(code: "LOAD_FAILED", message: "Failed to load image for OCR", details: nil))
-          return
-        }
-
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["ko-KR", "en-US"]
-        request.usesLanguageCorrection = true
-
-        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
         DispatchQueue.global(qos: .userInitiated).async {
+          guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            DispatchQueue.main.async {
+              result(FlutterError(code: "LOAD_FAILED", message: "Failed to load image for OCR", details: nil))
+            }
+            return
+          }
+
+          let request = VNRecognizeTextRequest()
+          request.recognitionLevel = .accurate
+          request.recognitionLanguages = ["ko-KR", "en-US"]
+          if #available(macOS 13.0, *) {
+            request.automaticallyDetectsLanguage = true
+          }
+          request.usesLanguageCorrection = true
+
+          let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
           do {
             try handler.perform([request])
             let observations = request.results ?? []

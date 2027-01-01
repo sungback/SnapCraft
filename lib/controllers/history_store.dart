@@ -243,8 +243,7 @@ class HistoryStore {
         for (final item in _history) {
           if (item.id == id &&
               item.isImageLoaded &&
-              item.persistedPath != null &&
-              !item.hasSensitiveAnnotations) {
+              (item.persistedPath != null || item.hasOriginalBytesInMemory)) {
             evictId = id;
             candidate = item;
             break;
@@ -255,7 +254,11 @@ class HistoryStore {
       if (evictId == null || candidate == null) break;
 
       _decodedLru.remove(evictId);
-      final detached = candidate.detachFullImage();
+      final detached = candidate.detachFullImage(
+        preserveOriginalBytes:
+            candidate.hasSensitiveAnnotations ||
+            candidate.persistedPath == null,
+      );
       _disposeUiImagePostFrame(detached);
     }
   }
@@ -278,14 +281,19 @@ class HistoryStore {
     late final Future<bool> loadTask;
     loadTask = () async {
       try {
-        final file = File(item.effectiveFilePath);
-        if (!await file.exists()) {
-          if (!_disposed && selectedIdProvider() == item.id) {
-            onStatusMessage('캡처 원본 파일을 찾을 수 없습니다.');
+        final Uint8List bytes;
+        if (item.hasOriginalBytesInMemory) {
+          bytes = item.originalBytes;
+        } else {
+          final file = File(item.effectiveFilePath);
+          if (!await file.exists()) {
+            if (!_disposed && selectedIdProvider() == item.id) {
+              onStatusMessage('캡처 원본 파일을 찾을 수 없습니다.');
+            }
+            return false;
           }
-          return false;
+          bytes = await file.readAsBytes();
         }
-        final bytes = await file.readAsBytes();
         if (bytes.isEmpty) return false;
         final decoded = await CaptureFiles.decodeImage(bytes);
         if (_disposed ||
@@ -294,7 +302,10 @@ class HistoryStore {
           decoded.dispose();
           return false;
         }
-        item.attachDecodedImage(decoded, originalBytes: bytes);
+        item.attachDecodedImage(
+          decoded,
+          originalBytes: item.hasOriginalBytesInMemory ? null : bytes,
+        );
         touchDecodedLru(item, selectedId: selectedIdProvider());
         onUpdated();
         return true;

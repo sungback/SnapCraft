@@ -51,6 +51,9 @@ class ExportService {
     if (existingImage != null) {
       return existingImage.clone();
     }
+    if (item.hasOriginalBytesInMemory) {
+      return CaptureFiles.decodeImage(item.originalBytes);
+    }
     final file = File(item.effectiveFilePath);
     if (!await file.exists()) {
       throw StateError('원본 이미지 파일을 찾을 수 없습니다: ${item.effectiveFilePath}');

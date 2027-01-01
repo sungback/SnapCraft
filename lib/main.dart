@@ -115,6 +115,7 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     _updateCoordinator = UpdateCoordinator(
       onNewReleaseAvailable: _notifyNewRelease,
     );
+    _controller.addListener(_onControllerChanged);
     windowManager.addListener(this);
     _initServices();
     _controller.loadExportSettings();
@@ -122,11 +123,18 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
 
   @override
   void dispose() {
+    _controller.removeListener(_onControllerChanged);
     windowManager.removeListener(this);
     _updateCoordinator.dispose();
     _controller.dispose();
     TrayService.instance.dispose();
     super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (_isPinned && !_isTogglingPin && _controller.selectedItem == null) {
+      unawaited(_togglePinMode());
+    }
   }
 
   /// 창 닫기(X) 버튼 처리:
@@ -272,13 +280,21 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
         try {
           await windowManager.setOpacity(1.0);
         } catch (_) {}
-        await windowManager.setAlwaysOnTop(false);
-        await windowManager.setMinimumSize(const Size(880, 580));
+        try {
+          await windowManager.setAlwaysOnTop(false);
+        } catch (_) {}
+        try {
+          await windowManager.setMinimumSize(const Size(880, 580));
+        } catch (_) {}
         if (_savedWindowSize != null) {
-          await windowManager.setSize(_savedWindowSize!);
+          try {
+            await windowManager.setSize(_savedWindowSize!);
+          } catch (_) {}
         }
         if (_savedWindowPosition != null) {
-          await windowManager.setPosition(_savedWindowPosition!);
+          try {
+            await windowManager.setPosition(_savedWindowPosition!);
+          } catch (_) {}
         }
         if (!mounted) return;
         setState(() {
@@ -584,18 +600,26 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
   }
 
   Map<ShortcutActivator, VoidCallback> _shortcutBindings() => {
-    const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
-        _controller.undo,
-    const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
-        _controller.undo,
-    const SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true):
-        _controller.redo,
-    const SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true):
-        _controller.redo,
-    const SingleActivator(LogicalKeyboardKey.keyC, meta: true):
-        _copyToClipboard,
-    const SingleActivator(LogicalKeyboardKey.keyC, control: true):
-        _copyToClipboard,
+    const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): () =>
+        _ifNotEditing(_controller.undo),
+    const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
+        _ifNotEditing(_controller.undo),
+    const SingleActivator(
+      LogicalKeyboardKey.keyZ,
+      meta: true,
+      shift: true,
+    ): () =>
+        _ifNotEditing(_controller.redo),
+    const SingleActivator(
+      LogicalKeyboardKey.keyZ,
+      control: true,
+      shift: true,
+    ): () =>
+        _ifNotEditing(_controller.redo),
+    const SingleActivator(LogicalKeyboardKey.keyC, meta: true): () =>
+        _ifNotEditing(() => unawaited(_copyToClipboard())),
+    const SingleActivator(LogicalKeyboardKey.keyC, control: true): () =>
+        _ifNotEditing(() => unawaited(_copyToClipboard())),
     const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _saveToFile,
     const SingleActivator(LogicalKeyboardKey.keyS, control: true): _saveToFile,
     const SingleActivator(LogicalKeyboardKey.keyO, meta: true):
@@ -609,9 +633,9 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     const SingleActivator(LogicalKeyboardKey.delete): _handleDeleteKey,
     const SingleActivator(LogicalKeyboardKey.backspace): _handleDeleteKey,
     const SingleActivator(LogicalKeyboardKey.escape): _handleEscapeKey,
-    const SingleActivator(LogicalKeyboardKey.enter): () {
-      if (!_isPinned) _controller.applyCrop();
-    },
+    const SingleActivator(LogicalKeyboardKey.enter): () => _ifNotEditing(() {
+      if (!_isPinned && _controller.isCropping) _controller.applyCrop();
+    }),
     const SingleActivator(LogicalKeyboardKey.equal, meta: true): () =>
         _canvasKey.currentState?.zoomIn(),
     const SingleActivator(LogicalKeyboardKey.equal, control: true): () =>

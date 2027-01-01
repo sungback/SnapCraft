@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../models/capture_item.dart';
+import 'capture_files.dart';
 import 'export_service.dart';
 
 typedef ProcessRunner = Future<ProcessResult> Function(
@@ -149,19 +150,19 @@ try {
     File? tempOcrFile;
 
     try {
-      final tempDir = Directory.systemTemp;
+      final ocrDir = await CaptureFiles.ensureOcrDir();
       final sep = Platform.pathSeparator;
       if (item.annotations.isNotEmpty) {
         final pngBytes = await ExportService.instance.renderAnnotatedPng(item);
         tempOcrFile = File(
-          '${tempDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
+          '${ocrDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
         );
         await tempOcrFile.writeAsBytes(pngBytes, flush: true);
         imagePathToUse = tempOcrFile.path;
       } else if (item.hasOriginalBytesInMemory) {
         // 원본 항목이 OCR 도중 삭제/크롭되더라도 안전하게 읽을 수 있도록 스냅샷을 사용한다.
         tempOcrFile = File(
-          '${tempDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
+          '${ocrDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
         );
         await tempOcrFile.writeAsBytes(item.originalBytes, flush: true);
         imagePathToUse = tempOcrFile.path;
@@ -169,7 +170,7 @@ try {
         final sourceFile = File(item.effectiveFilePath);
         if (await sourceFile.exists()) {
           tempOcrFile = File(
-            '${tempDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
+            '${ocrDir.path}${sep}snap_ocr_${DateTime.now().microsecondsSinceEpoch}.png',
           );
           await tempOcrFile.writeAsBytes(
             await sourceFile.readAsBytes(),
