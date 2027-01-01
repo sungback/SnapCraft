@@ -97,7 +97,7 @@ class CaptureService {
 
       final capturesDir = await CaptureFiles.ensureCapturesDir();
 
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final timestamp = DateTime.now().microsecondsSinceEpoch;
       final filePath = '${capturesDir.path}/snap_$timestamp.png';
       pendingPath = filePath;
 

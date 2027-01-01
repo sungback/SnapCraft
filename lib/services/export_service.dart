@@ -257,7 +257,7 @@ class ExportService {
       final croppedBytes = byteData.buffer.asUint8List();
 
       final capturesDir = await CaptureFiles.ensureCapturesDir();
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final timestamp = DateTime.now().microsecondsSinceEpoch;
       final filePath = '${capturesDir.path}/snap_crop_$timestamp.png';
       await File(filePath).writeAsBytes(croppedBytes, flush: true);
 
