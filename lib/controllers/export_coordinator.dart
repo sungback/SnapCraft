@@ -190,20 +190,25 @@ class ExportCoordinator {
   Future<bool> copyForAgent(
     CaptureItem item,
     String template, {
+    required bool Function() isStillSelected,
     required void Function(String) onStatus,
   }) async {
+    final request = ++_clipboardRequest;
+    bool isCurrent() =>
+        !_disposed && request == _clipboardRequest && isStillSelected();
     try {
       final text = await _exportService.copyForAgent(
         item,
         template: template,
+        shouldCopy: isCurrent,
         halfScale: _exportSettings.exportHalfScale,
         beautify: _exportSettings.beautifyExport,
       );
-      if (_disposed || text == null) return false;
+      if (!isCurrent() || text == null) return false;
       onStatus('에이전트용 프롬프트가 클립보드에 복사되었습니다.');
       return true;
     } catch (e) {
-      if (!_disposed) {
+      if (isCurrent()) {
         onStatus('에이전트 복사 실패: $e');
       }
       return false;

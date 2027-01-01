@@ -344,9 +344,17 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
     action();
   }
 
-  /// 텍스트 입력창을 편집 중일 때는 캔버스 이미지 붙여넣기(`Cmd/Ctrl+V`)를 가로채지 않습니다.
-  void _handlePasteShortcut() =>
-      _ifNotEditing(() => unawaited(_controller.importFromClipboard()));
+  /// 텍스트 입력창 편집 중이거나 핀 고정 모드일 때는 외부 이미지 열기(`Cmd/Ctrl+O`)를 실행하지 않습니다.
+  void _handleOpenImageShortcut() => _ifNotEditing(() {
+    if (_isPinned) return;
+    unawaited(_controller.openImageFile());
+  });
+
+  /// 텍스트 입력창 편집 중이거나 핀 고정 모드일 때는 캔버스 이미지 붙여넣기(`Cmd/Ctrl+V`)를 가로채지 않습니다.
+  void _handlePasteShortcut() => _ifNotEditing(() {
+    if (_isPinned) return;
+    unawaited(_controller.importFromClipboard());
+  });
 
   /// 텍스트 입력창 편집 중이거나 자르기 모드일 때는 `Delete/Backspace`로 주석을 지우지 않습니다.
   void _handleDeleteKey() {
@@ -620,12 +628,14 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
         _ifNotEditing(() => unawaited(_copyToClipboard())),
     const SingleActivator(LogicalKeyboardKey.keyC, control: true): () =>
         _ifNotEditing(() => unawaited(_copyToClipboard())),
-    const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _saveToFile,
-    const SingleActivator(LogicalKeyboardKey.keyS, control: true): _saveToFile,
+    const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () =>
+        _ifNotEditing(() => unawaited(_saveToFile())),
+    const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
+        _ifNotEditing(() => unawaited(_saveToFile())),
     const SingleActivator(LogicalKeyboardKey.keyO, meta: true):
-        _controller.openImageFile,
+        _handleOpenImageShortcut,
     const SingleActivator(LogicalKeyboardKey.keyO, control: true):
-        _controller.openImageFile,
+        _handleOpenImageShortcut,
     const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
         _handlePasteShortcut,
     const SingleActivator(LogicalKeyboardKey.keyV, control: true):

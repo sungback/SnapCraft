@@ -694,6 +694,7 @@ class WorkspaceController extends ChangeNotifier {
     return _exportCoordinator.copyForAgent(
       current,
       template,
+      isStillSelected: () => !_disposed && _selectedItem == current,
       onStatus: _setStatus,
     );
   }

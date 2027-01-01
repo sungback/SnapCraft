@@ -311,4 +311,71 @@ void main() {
     expect(await ExportService.instance.copyToClipboard(source), isTrue);
     expect(writes, hasLength(1));
   }, skip: !Platform.isMacOS && !Platform.isWindows);
+
+  test('copyForAgent cancels superseded clipboard copy and cleans previous temp file', () async {
+    final copiedTexts = <String>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        final text = (call.arguments as Map)['text'] as String?;
+        if (text != null) copiedTexts.add(text);
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    ExportService.instance.resetClipboardTracking();
+
+    final pendingImageCopy = ExportService.instance.copyToClipboard(source);
+    final agentText = await ExportService.instance.copyForAgent(
+      source,
+      template: 'FIRST:{path}',
+    );
+
+    expect(await pendingImageCopy, isFalse);
+    expect(writes, isEmpty);
+    expect(agentText, isNotNull);
+    expect(copiedTexts, [agentText]);
+
+    final firstPath = agentText!.substring('FIRST:'.length);
+    expect(File(firstPath).existsSync(), isTrue);
+
+    final secondText = await ExportService.instance.copyForAgent(
+      source,
+      template: 'SECOND:{path}',
+    );
+    expect(secondText, isNotNull);
+    final secondPath = secondText!.substring('SECOND:'.length);
+    expect(File(firstPath).existsSync(), isFalse);
+    expect(File(secondPath).existsSync(), isTrue);
+    expect(copiedTexts.last, secondText);
+  }, skip: !Platform.isMacOS && !Platform.isWindows);
+
+  testWidgets('pinned mode ignores paste shortcut', (tester) async {
+    var pasteboardReadCount = 0;
+    messenger.setMockMethodCallHandler(pasteboard, (call) async {
+      if (call.method == 'image') {
+        pasteboardReadCount++;
+        return source.originalBytes;
+      }
+      return null;
+    });
+
+    await launch(tester);
+    await tester.runAsync(() async {
+      await (Function.apply(toolbar(tester).onTogglePin!, []) as Future<void>);
+    });
+    await tester.pumpAndSettle();
+
+    final modifier = Platform.isMacOS
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+    await tester.sendKeyUpEvent(modifier);
+    await tester.pumpAndSettle();
+
+    expect(pasteboardReadCount, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, skip: !Platform.isMacOS && !Platform.isWindows);
 }

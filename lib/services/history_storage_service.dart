@@ -40,6 +40,14 @@ class HistoryStorageService {
     return sanitized.isEmpty ? 'item' : sanitized;
   }
 
+  static bool _isSafeFileName(String name) {
+    if (name.isEmpty || name == '.' || name == '..') return false;
+    if (name.contains('/') || name.contains('\\') || name.contains('\x00')) {
+      return false;
+    }
+    return true;
+  }
+
   Future<({Directory root, Directory images, Directory thumbs, File indexFile})>
   _ensureLayout() async {
     final root = await _directoryProvider();
@@ -336,12 +344,20 @@ class HistoryStorageService {
         final map = Map<String, dynamic>.from(entry);
         final id = map['id'];
         final imageFileName = map['imageFile'];
-        if (id is! String || id.isEmpty || imageFileName is! String) continue;
+        if (id is! String ||
+            id.isEmpty ||
+            imageFileName is! String ||
+            !_isSafeFileName(imageFileName)) {
+          continue;
+        }
 
         final imageFile = File('${layout.images.path}$sep$imageFileName');
         if (!await imageFile.exists()) continue;
 
-        final thumbFileName = (map['thumbFile'] as String?) ?? imageFileName;
+        final rawThumb = map['thumbFile'];
+        final thumbFileName = rawThumb is String && _isSafeFileName(rawThumb)
+            ? rawThumb
+            : imageFileName;
         final thumbFile = File('${layout.thumbs.path}$sep$thumbFileName');
 
         final rawWidth = (map['width'] as num?)?.toInt() ?? 0;

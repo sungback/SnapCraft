@@ -212,6 +212,81 @@ void main() {
       expect(loaded.items, isEmpty);
       expect(loaded.selectedId, isNull);
     });
+
+    test('경로 순회가 포함된 index.json 파일명은 무시하고 외부 썸네일을 읽지 않는다', () async {
+      final secretPng = await _makeSolidPng(
+        width: 40,
+        height: 40,
+        color: Colors.red,
+      );
+      addTearDown(secretPng.image.dispose);
+      final safeItem = await _createCapture(
+        tempDir,
+        'cap_safe',
+        color: Colors.blue,
+      );
+      addTearDown(safeItem.dispose);
+
+      await storage.persistItemAssets(safeItem);
+      await File('${historyDir.path}/thumbs/cap_safe.png').delete();
+      await File('${historyDir.path}/secret.png')
+          .writeAsBytes(secretPng.bytes, flush: true);
+
+      await File('${historyDir.path}/index.json').writeAsString('''
+{
+  "version": 1,
+  "selectedId": "cap_safe",
+  "items": [
+    {
+      "id": "traversal_img",
+      "imageFile": "../secret.png",
+      "thumbFile": "../secret.png",
+      "width": 40,
+      "height": 40,
+      "capturedAt": "2026-01-01T00:00:00.000Z",
+      "mode": "region",
+      "annotations": []
+    },
+    {
+      "id": "traversal_backslash",
+      "imageFile": "..\\\\secret.png",
+      "thumbFile": "cap_safe.png",
+      "width": 40,
+      "height": 40,
+      "capturedAt": "2026-01-01T00:00:00.000Z",
+      "mode": "region",
+      "annotations": []
+    },
+    {
+      "id": "cap_safe",
+      "imageFile": "cap_safe.png",
+      "thumbFile": "../secret.png",
+      "width": 80,
+      "height": 60,
+      "capturedAt": "2026-01-01T00:00:00.000Z",
+      "mode": "region",
+      "annotations": []
+    }
+  ]
+}
+''');
+
+      final loaded = await storage.loadHistory();
+      addTearDown(() {
+        for (final item in loaded.items) {
+          item.dispose();
+        }
+      });
+
+      expect(loaded.items.map((e) => e.id).toList(), ['cap_safe']);
+      expect(
+        loaded.items.single.thumbnailPath,
+        '${historyDir.path}${Platform.pathSeparator}thumbs${Platform.pathSeparator}cap_safe.png',
+      );
+      expect(loaded.items.single.thumbnailImage, isNotNull);
+      expect(loaded.items.single.thumbnailImage!.width, 80);
+      expect(loaded.items.single.thumbnailImage!.height, 60);
+    });
   });
 
   group('WorkspaceController persistence & lazy LRU', () {

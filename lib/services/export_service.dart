@@ -296,34 +296,62 @@ class ExportService {
   }
 
   /// 에이전트(터미널 AI, Claude CLI, agy 등)에게 전달하기 적합한 템플릿 형태로 클립보드에 복사합니다.
+  /// `copyToClipboard`와 동일한 세대·쓰기 큐를 공유해 최신 복사 요청만 반영합니다.
   Future<String?> copyForAgent(
     CaptureItem item, {
     String template = '[image: {path}] 이 스크린샷을 분석해서 설명해줘.',
+    bool Function()? shouldCopy,
     bool halfScale = false,
     bool beautify = false,
   }) async {
+    final request = ++_clipboardRequest;
+    bool isCurrent() =>
+        request == _clipboardRequest && (shouldCopy?.call() ?? true);
+
     final pngBytes = await renderAnnotatedPng(
       item,
       halfScale: halfScale,
       beautify: beautify,
     );
-    final folder = await CaptureFiles.ensureClipboardDir();
-    final clipboardFile = File(
-      '${folder.path}/agent_${DateTime.now().microsecondsSinceEpoch}.png',
-    );
-    await clipboardFile.writeAsBytes(pngBytes, flush: true);
+    if (!isCurrent()) return null;
 
-    final text = template.replaceAll('{path}', clipboardFile.path);
-    await Clipboard.setData(ClipboardData(text: text));
+    final previousWrite = _clipboardWrites;
+    Future<String?> writeLatest() async {
+      if (previousWrite != null) await previousWrite;
+      if (!isCurrent()) return null;
 
-    final previousAgent = _lastAgentFilePath;
-    _lastAgentFilePath = clipboardFile.path;
-    _trackTempFile(item.id, clipboardFile.path);
-    if (previousAgent != null && previousAgent != clipboardFile.path) {
-      await _untrackAndDelete(previousAgent);
+      final folder = await CaptureFiles.ensureClipboardDir();
+      if (!isCurrent()) return null;
+
+      final clipboardFile = File(
+        '${folder.path}/agent_${DateTime.now().microsecondsSinceEpoch}.png',
+      );
+      await clipboardFile.writeAsBytes(pngBytes, flush: true);
+      if (!isCurrent()) {
+        await CaptureFiles.deleteOriginal(clipboardFile.path);
+        return null;
+      }
+
+      final text = template.replaceAll('{path}', clipboardFile.path);
+      try {
+        await Clipboard.setData(ClipboardData(text: text));
+      } catch (_) {
+        await CaptureFiles.deleteOriginal(clipboardFile.path);
+        rethrow;
+      }
+
+      final previousAgent = _lastAgentFilePath;
+      _lastAgentFilePath = clipboardFile.path;
+      _trackTempFile(item.id, clipboardFile.path);
+      if (previousAgent != null && previousAgent != clipboardFile.path) {
+        await _untrackAndDelete(previousAgent);
+      }
+      return text;
     }
 
-    return text;
+    final write = writeLatest();
+    _clipboardWrites = write.then<void>((_) {}, onError: (Object _) {});
+    return await write;
   }
 
   int _clipboardRequest = 0;
