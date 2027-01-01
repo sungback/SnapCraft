@@ -371,8 +371,10 @@ class _SnapCraftHomeScreenState extends State<SnapCraftHomeScreen>
       _controller.cancelPendingCapture();
     } else if (_isPinned) {
       unawaited(_togglePinMode());
-    } else {
+    } else if (_controller.isCropping) {
       _controller.cancelCrop();
+    } else if (_controller.selectedAnnotationId != null) {
+      _ifNotEditing(() => _controller.selectAnnotation(null));
     }
   }
 

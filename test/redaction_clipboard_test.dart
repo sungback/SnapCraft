@@ -378,4 +378,25 @@ void main() {
     expect(pasteboardReadCount, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   }, skip: !Platform.isMacOS && !Platform.isWindows);
+
+  testWidgets('escape clears selected annotation when idle', (tester) async {
+    await launch(tester);
+    canvas(tester).onAddAnnotation(
+      AnnotationItem(
+        id: 'rect_1',
+        tool: AnnotationTool.rectangle,
+        color: Colors.red,
+        strokeWidth: 3,
+        points: const [Offset(2, 2), Offset(10, 10)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(canvas(tester).selectedAnnotationId, 'rect_1');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(canvas(tester).selectedAnnotationId, isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, skip: !Platform.isMacOS && !Platform.isWindows);
 }
