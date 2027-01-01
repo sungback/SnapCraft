@@ -211,4 +211,72 @@ void main() {
       expect(calls.single.$1, '/usr/bin/security');
     });
   });
+
+  group('isAllowedDownloadUrl', () {
+    test('allows HTTPS GitHub release and CDN hosts', () {
+      expect(
+        UpdateService.isAllowedDownloadUrl(
+          'https://github.com/sungback/SnapCraft/releases/download/v1.0.49/SnapCraft-macOS.zip',
+        ),
+        isTrue,
+      );
+      expect(
+        UpdateService.isAllowedDownloadUrl(
+          'https://objects.githubusercontent.com/github-production-release-asset/1234',
+        ),
+        isTrue,
+      );
+      expect(
+        UpdateService.isAllowedDownloadUrl(
+          'https://release-assets.githubusercontent.com/asset.zip',
+        ),
+        isTrue,
+      );
+    });
+
+    test('rejects HTTP, untrusted hosts, userinfo, and control characters', () {
+      expect(
+        UpdateService.isAllowedDownloadUrl(
+          'http://github.com/sungback/SnapCraft/releases/download/v1.0.49/SnapCraft-macOS.zip',
+        ),
+        isFalse,
+      );
+      expect(
+        UpdateService.isAllowedDownloadUrl('https://evil.example.com/app.zip'),
+        isFalse,
+      );
+      expect(
+        UpdateService.isAllowedDownloadUrl(
+          'https://evil-githubusercontent.com/app.zip',
+        ),
+        isFalse,
+      );
+      expect(
+        UpdateService.isAllowedDownloadUrl(
+          'https://github.com@evil.example.com/app.zip',
+        ),
+        isFalse,
+      );
+      expect(
+        UpdateService.isAllowedDownloadUrl('https://github.com/a\nb/app.zip'),
+        isFalse,
+      );
+    });
+  });
+
+  group('safeDeleteTempDir', () {
+    test('deletes existing directory and ignores missing directory', () async {
+      final temp = await Directory.systemTemp.createTemp('snapcraft_del_');
+      final file = File('${temp.path}/partial.zip')
+        ..writeAsBytesSync([1, 2, 3]);
+      expect(await temp.exists(), isTrue);
+      expect(await file.exists(), isTrue);
+
+      await UpdateService.safeDeleteTempDir(temp);
+      expect(await temp.exists(), isFalse);
+
+      // Calling again on a non-existent directory must not throw.
+      await UpdateService.safeDeleteTempDir(temp);
+    });
+  });
 }

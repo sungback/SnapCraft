@@ -225,39 +225,130 @@ class UpdateService {
     await updateRoot.create(recursive: true);
     final updateDir = await updateRoot.createTemp('install_');
 
-    final archivePath = '${updateDir.path}/$assetName';
-    await _downloadFile(
-      downloadUrl,
-      archivePath,
-      expectedBytes: release.assetSize,
-      onProgress: (p) {
-        final percent = (p * 100).toStringAsFixed(0);
-        onProgress(0.05 + p * 0.75, '업데이트 패키지 다운로드 중... ($percent%)');
-      },
-    );
-
-    if (Platform.isMacOS || Platform.isWindows) {
-      onProgress(0.82, '다운로드한 파일의 무결성(SHA256) 확인 중...');
-      await _verifyChecksum(release, archivePath, assetName);
-    }
-
-    if (Platform.isMacOS) {
-      await const MacUpdateInstaller().install(
-        archivePath: archivePath,
-        updateDir: updateDir,
-        onProgress: onProgress,
-        onBeforeExit: onBeforeExit,
+    try {
+      final archivePath = '${updateDir.path}/$assetName';
+      await _downloadFile(
+        downloadUrl,
+        archivePath,
+        expectedBytes: release.assetSize,
+        onProgress: (p) {
+          final percent = (p * 100).toStringAsFixed(0);
+          onProgress(0.05 + p * 0.75, '업데이트 패키지 다운로드 중... ($percent%)');
+        },
       );
-    } else if (Platform.isWindows) {
-      await const WindowsUpdateInstaller().install(
-        archivePath: archivePath,
-        updateDir: updateDir,
-        onProgress: onProgress,
-        onBeforeExit: onBeforeExit,
-      );
-    } else {
-      await _openReleasePage(release);
+
+      if (Platform.isMacOS || Platform.isWindows) {
+        onProgress(0.82, '다운로드한 파일의 무결성(SHA256) 확인 중...');
+        await _verifyChecksum(release, archivePath, assetName);
+      }
+
+      if (Platform.isMacOS) {
+        await const MacUpdateInstaller().install(
+          archivePath: archivePath,
+          updateDir: updateDir,
+          onProgress: onProgress,
+          onBeforeExit: onBeforeExit,
+        );
+      } else if (Platform.isWindows) {
+        await const WindowsUpdateInstaller().install(
+          archivePath: archivePath,
+          updateDir: updateDir,
+          onProgress: onProgress,
+          onBeforeExit: onBeforeExit,
+        );
+      } else {
+        await _openReleasePage(release);
+      }
+    } catch (_) {
+      await safeDeleteTempDir(updateDir);
+      rethrow;
     }
+  }
+
+  /// 실패한 업데이트의 임시 폴더(`install_*`)를 안전하게 즉시 정리합니다.
+  @visibleForTesting
+  static Future<void> safeDeleteTempDir(Directory dir) async {
+    try {
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+      }
+    } catch (_) {
+      // Preserve the original update error even if temp cleanup fails.
+    }
+  }
+
+  static const Set<String> _allowedDownloadHosts = {
+    'github.com',
+    'api.github.com',
+    'githubusercontent.com',
+  };
+
+  /// 업데이트 다운로드 및 체크섬 URL이 안전한 HTTPS GitHub 호스트인지 검증합니다.
+  @visibleForTesting
+  static bool isAllowedDownloadUrl(String url) {
+    if (url.isEmpty ||
+        url.contains('\r') ||
+        url.contains('\n') ||
+        url.contains('\x00')) {
+      return false;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    final host = uri.host.toLowerCase();
+    return _allowedDownloadHosts.contains(host) ||
+        host.endsWith('.githubusercontent.com');
+  }
+
+  Future<HttpClientResponse> _getWithValidatedRedirects(
+    HttpClient client,
+    String initialUrl, {
+    required Duration responseTimeout,
+    required String errorLabel,
+    int maxRedirects = 5,
+  }) async {
+    var currentUrl = initialUrl;
+    for (var hops = 0; hops <= maxRedirects; hops++) {
+      if (!isAllowedDownloadUrl(currentUrl)) {
+        throw FormatException('허용되지 않은 업데이트 URL입니다: $currentUrl');
+      }
+      final currentUri = Uri.parse(currentUrl);
+      final request = await client
+          .getUrl(currentUri)
+          .timeout(const Duration(seconds: 20));
+      request.followRedirects = false;
+      request.headers.set(HttpHeaders.userAgentHeader, 'SnapCraft-Updater');
+      final response = await request.close().timeout(responseTimeout);
+
+      final isRedirect =
+          response.statusCode == HttpStatus.movedPermanently ||
+          response.statusCode == HttpStatus.found ||
+          response.statusCode == HttpStatus.seeOther ||
+          response.statusCode == HttpStatus.temporaryRedirect ||
+          response.statusCode == HttpStatus.permanentRedirect;
+      if (!isRedirect) {
+        if (response.statusCode != HttpStatus.ok) {
+          await response.drain<void>();
+          throw HttpException('$errorLabel (HTTP ${response.statusCode})');
+        }
+        return response;
+      }
+
+      final location = response.headers.value(HttpHeaders.locationHeader);
+      await response.drain<void>();
+      if (location == null || location.isEmpty) {
+        throw HttpException('$errorLabel (리다이렉트 위치 누락)');
+      }
+      if (hops == maxRedirects) {
+        throw HttpException('$errorLabel (리다이렉트 횟수 초과)');
+      }
+      currentUrl = currentUri.resolve(location).toString();
+    }
+    throw HttpException('$errorLabel (리다이렉트 횟수 초과)');
   }
 
   Future<void> _openReleasePage(ReleaseInfo release) async {
@@ -276,17 +367,12 @@ class UpdateService {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20);
     try {
-      final request = await client
-          .getUrl(Uri.parse(url))
-          .timeout(const Duration(seconds: 20));
-      request.headers.set(HttpHeaders.userAgentHeader, 'SnapCraft-Updater');
-      final response = await request.close().timeout(
-        const Duration(seconds: 60),
+      final response = await _getWithValidatedRedirects(
+        client,
+        url,
+        responseTimeout: const Duration(seconds: 60),
+        errorLabel: '다운로드 실패',
       );
-      if (response.statusCode != 200) {
-        await response.drain<void>();
-        throw HttpException('다운로드 실패 (HTTP ${response.statusCode})');
-      }
 
       final total = response.contentLength > 0
           ? response.contentLength
@@ -333,17 +419,12 @@ class UpdateService {
       ..connectionTimeout = const Duration(seconds: 20);
     final String sums;
     try {
-      final request = await client
-          .getUrl(Uri.parse(checksumUrl))
-          .timeout(const Duration(seconds: 20));
-      request.headers.set(HttpHeaders.userAgentHeader, 'SnapCraft-Updater');
-      final response = await request.close().timeout(
-        const Duration(seconds: 30),
+      final response = await _getWithValidatedRedirects(
+        client,
+        checksumUrl,
+        responseTimeout: const Duration(seconds: 30),
+        errorLabel: '체크섬 다운로드 실패',
       );
-      if (response.statusCode != 200) {
-        await response.drain<void>();
-        throw HttpException('체크섬 다운로드 실패 (HTTP ${response.statusCode})');
-      }
       sums = await response
           .transform(utf8.decoder)
           .join()
